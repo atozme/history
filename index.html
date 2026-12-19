@@ -202,8 +202,10 @@ button { font-family: inherit; color: inherit; background: none; border: none; c
 
 <div class="toast" id="toast"></div>
 
-<script src="config.js"></script>
-<script src="onedrive.js"></script>
+<script>
+// 설정 파일은 항상 최신본을 받도록 (아이폰 캐시 무시)
+document.write('<script src="config.js?t=' + Date.now() + '"><\/script><script src="onedrive.js?t=' + Date.now() + '"><\/script>');
+</script>
 <script>
 /* =========================================================
    데이터 저장소
