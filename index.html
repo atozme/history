@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="History">
+<meta name="theme-color" content="#0a0a0a">
+<title>PERSONAL HISTORY</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  --bg: #111; --bg2: #0a0a0a; --card: #171717; --line: #222;
+  --text: #ddd; --dim: #777; --faint: #444;
+  --blue: #4a8aef; --red: #e0605a; --sat: #5b8def; --sun: #e0605a;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+html, body { background: var(--bg); color: var(--text); height: 100%; }
+body {
+  font-family: -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  font-size: 16px; line-height: 1.6; overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+
+/* ── 상단 ── */
+.top {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+  background: rgba(10,10,10,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  padding: calc(var(--safe-top) + 6px) 12px 8px;
+}
+.top-row1 { display: flex; align-items: center; justify-content: space-between; height: 28px; }
+.app-title { font-family: 'Courier New', monospace; font-size: 11px; letter-spacing: .3em; color: #555; font-weight: 700; }
+.pill { font-size: 12px; color: #999; border: 1px solid #2a2a2a; border-radius: 14px; padding: 3px 12px; }
+.pill:active { background: #222; }
+.date-row { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
+.nav-arrow { width: 44px; height: 44px; font-size: 26px; color: #555; display: flex; align-items: center; justify-content: center; border-radius: 22px; }
+.nav-arrow:active { background: #1c1c1c; color: #aaa; }
+.date-btn { flex: 1; text-align: center; padding: 2px 0; }
+.date-main { font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: #eee; }
+.date-main .dow { font-weight: 500; color: #888; margin-left: 4px; }
+.date-main .dow.sat { color: var(--sat); } .date-main .dow.sun { color: var(--sun); }
+.date-sub { font-size: 12.5px; color: var(--dim); min-height: 18px; }
+.date-sub .hol { color: var(--red); }
+.caret { font-size: 10px; color: #555; margin-left: 4px; vertical-align: middle; }
+
+/* ── 달력 ── */
+.cal-wrap { touch-action: pan-y; user-select: none; -webkit-user-select: none; overflow: hidden; max-height: 0; transition: max-height .28s ease; }
+.cal-wrap.open { max-height: 420px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px 6px; }
+.cal-title { font-size: 15px; font-weight: 600; color: #bbb; }
+.cal-title select { background: none; border: none; color: #bbb; font: inherit; appearance: none; -webkit-appearance: none; }
+.cal-nav { width: 36px; height: 32px; font-size: 20px; color: #666; }
+.cal-dow, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-dow div { text-align: center; font-size: 11px; color: #555; padding-bottom: 4px; }
+.cal-dow div:nth-child(6) { color: var(--sat); } .cal-dow div:nth-child(7) { color: var(--sun); }
+.day { height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; font-size: 14.5px; color: #555; }
+.day.has { color: #ccc; }
+.day.sat { color: var(--sat); } .day.sun, .day.hol { color: var(--sun); }
+.day.today .n { border-bottom: 2px solid #666; }
+.day.sel { background: #2b2f3a; color: #fff; }
+.day:active { background: #222; }
+.dots { display: flex; gap: 2px; height: 5px; margin-top: 2px; }
+.dot { width: 4px; height: 4px; border-radius: 2px; }
+.d-diary { background: #888; } .d-meal { background: #c9a25a; } .d-movie { background: #e0605a; } .d-photo { background: #4a8aef; }
+
+/* ── 본문 ── */
+.scroll {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0;
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 0 14px calc(var(--safe-bot) + 84px);
+  touch-action: pan-y;
+}
+.spacer-top { height: 0; }
+.content { transition: opacity .15s; }
+.content.fade { opacity: 0; }
+.section { margin-top: 18px; }
+.sec-h { font-size: 11px; letter-spacing: .16em; color: #555; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; }
+.card { background: var(--card); border-radius: 14px; padding: 14px 15px; }
+
+.syms { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.sym { font-size: 15px; padding: 1px 9px; border-radius: 10px; background: #1f1f1f; }
+.sym-red { color: var(--red); } .sym-blue { color: var(--blue); }
+.diary { white-space: pre-wrap; word-break: keep-all; font-size: 16px; line-height: 1.75; color: #d4d4d4; }
+
+.meal { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid #222; }
+.meal:first-child { border-top: none; padding-top: 0; }
+.meal:last-child { padding-bottom: 0; }
+.meal-lbl { flex-shrink: 0; width: 34px; font-size: 13px; color: #c9a25a; font-weight: 600; padding-top: 1px; }
+.meal-txt { font-size: 15px; color: #ccc; word-break: keep-all; }
+.meal-txt.empty { color: #3a3a3a; }
+
+.movie + .movie { margin-top: 10px; }
+.movie-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.movie-title { font-size: 16px; font-weight: 600; color: #eee; }
+.movie-rate { font-size: 14px; color: #f0c05a; font-weight: 700; flex-shrink: 0; }
+.rewatch { font-size: 11px; color: #888; border: 1px solid #333; border-radius: 8px; padding: 0 6px; margin-right: 6px; font-weight: 400; }
+.movie-meta { font-size: 13px; color: var(--dim); margin-top: 2px; }
+.movie-review { font-size: 14.5px; color: #b8b8b8; margin-top: 8px; line-height: 1.65; word-break: keep-all; }
+
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; border-radius: 14px; overflow: hidden; }
+.ph { aspect-ratio: 1; background: #1c1c1c; position: relative; overflow: hidden; }
+.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph .ph-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #3a3a3a; padding: 6px; text-align: center; word-break: break-all; }
+.ph.hidden { display: none; }
+.ph-more { aspect-ratio: 1; background: #1c1c1c; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #aaa; font-size: 18px; font-weight: 600; }
+.ph-more span { font-size: 12px; color: #777; font-weight: 400; }
+.ph-more:active { background: #262626; }
+
+.empty { text-align: center; color: #3a3a3a; font-family: 'Courier New', monospace; letter-spacing: .25em; font-size: 13px; padding: 70px 0; }
+
+/* ── 사진 뷰어 ── */
+.viewer { position: fixed; inset: 0; z-index: 50; background: #000; display: none; flex-direction: column; touch-action: none; user-select: none; -webkit-user-select: none; }
+.viewer.open { display: flex; }
+.viewer-top { display: flex; justify-content: space-between; align-items: center; padding: calc(var(--safe-top) + 8px) 14px 8px; color: #aaa; font-size: 14px; }
+.viewer-img { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.viewer-img img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.viewer-img .ph-name { color: #555; font-size: 13px; padding: 20px; text-align: center; word-break: break-all; }
+.viewer-cap { padding: 8px 14px calc(var(--safe-bot) + 12px); font-size: 12px; color: #666; text-align: center; word-break: break-all; }
+
+/* ── 하단 탭 ── */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  background: rgba(10,10,10,.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+  display: flex; padding: 6px 0 calc(var(--safe-bot) + 6px);
+}
+.tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 10.5px; color: #555; padding: 4px 0; }
+.tab .ic { font-size: 20px; line-height: 1.2; filter: grayscale(1); opacity: .55; }
+.tab.on { color: #ddd; } .tab.on .ic { filter: none; opacity: 1; }
+.tab.soon { opacity: .4; }
+
+.toast { position: fixed; left: 50%; bottom: calc(var(--safe-bot) + 84px); transform: translateX(-50%); background: #2a2a2a; color: #ddd; font-size: 13px; padding: 8px 16px; border-radius: 18px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 60; white-space: nowrap; }
+.toast.show { opacity: 1; }
+
+.loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg); z-index: 40; color: #666; font-size: 14px; }
+.loading .app-title { font-size: 13px; }
+.loading #loadingMsg { text-align: center; padding: 0 30px; line-height: 1.6; }
+.login-btn { margin-top: 10px; background: #2b2f3a; color: #fff; font-size: 15px; padding: 12px 26px; border-radius: 24px; display: none; }
+.login-btn:active { background: #3a4050; }
+.pill.warn { color: #f0c05a; border-color: #5a4a20; display: none; }
+.ph img { opacity: 0; transition: opacity .25s; } .ph img.on { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="loading" id="loading"><div class="app-title">PERSONAL HISTORY</div><div id="loadingMsg">불러오는 중…</div><button class="login-btn" id="loginBtn" onclick="PH_ONEDRIVE.login()">마이크로소프트 계정으로 로그인</button></div>
+
+<div class="scroll" id="scroll">
+  <div class="spacer-top" id="spacerTop"></div>
+  <div class="content" id="content"></div>
+</div>
+
+<header class="top" id="top">
+  <div class="top-row1">
+    <span class="app-title">PERSONAL HISTORY</span>
+    <span><button class="pill warn" id="reloginBtn" onclick="PH_ONEDRIVE.login()">다시 로그인</button>
+    <button class="pill" onclick="goToday()">오늘</button></span>
+  </div>
+  <div class="date-row">
+    <button class="nav-arrow" onclick="step(-1)">‹</button>
+    <button class="date-btn" onclick="toggleCal()">
+      <div class="date-main" id="dateMain"></div>
+      <div class="date-sub" id="dateSub"></div>
+    </button>
+    <button class="nav-arrow" onclick="step(1)">›</button>
+  </div>
+  <div class="cal-wrap" id="calWrap">
+    <div class="cal-head">
+      <button class="cal-nav" onclick="calMove(-1)">‹</button>
+      <div class="cal-title">
+        <select id="yearSel" onchange="calY=+this.value; drawCal()"></select>
+        <select id="monthSel" onchange="calM=+this.value; drawCal()"></select>
+      </div>
+      <button class="cal-nav" onclick="calMove(1)">›</button>
+    </div>
+    <div class="cal-dow"><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div><div>일</div></div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+</header>
+
+<nav class="tabbar">
+  <button class="tab on"><span class="ic">📖</span>하루</button>
+  <button class="tab soon" onclick="soon()"><span class="ic">🕰️</span>히스토리</button>
+  <button class="tab soon" onclick="soon()"><span class="ic">🔍</span>검색</button>
+  <button class="tab soon" onclick="soon()"><span class="ic">🎬</span>영화</button>
+  <button class="tab soon" onclick="soon()"><span class="ic">☰</span>더보기</button>
+</nav>
+
+<div class="viewer" id="viewer">
+  <div class="viewer-top"><span id="viewerCount"></span><button onclick="closeViewer()" style="font-size:15px;color:#ddd">닫기</button></div>
+  <div class="viewer-img" id="viewerImg"></div>
+  <div class="viewer-cap" id="viewerCap"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="onedrive.js"></script>
+<script>
+/* =========================================================
+   데이터 저장소
+   - 실제 앱: 원드라이브의 PersonalHistory/data 폴더에서 JSON을 읽음 (다음 단계에서 연결)
+   - 미리보기: window.PH_DEMO 에 담긴 샘플 데이터 사용
+   ========================================================= */
+var Store = {
+  db: {}, photos: {}, weather: {}, holidays: {},
+  demo: false,
+  init: async function () {
+    if (window.PH_DEMO) { this.demo = true; Object.assign(this, window.PH_DEMO); return; }
+    var OD = window.PH_ONEDRIVE;
+    if (!OD) throw new Error('아직 원드라이브 연결 설정(config.js)이 되지 않았습니다.');
+    await OD.finishLogin();
+    var cached = await OD.loadCached();
+    if (cached) {                       // 저장해 둔 데이터로 바로 열고, 새 데이터는 뒤에서 확인
+      Object.assign(this, cached);
+      this.refreshLater = true;
+      return;
+    }
+    if (!OD.loggedIn()) {
+      setLoading('원드라이브에 있는 기록을 보려면\n로그인이 필요해요.', true);
+      await new Promise(function () {});   // 로그인 버튼을 누를 때까지 대기
+    }
+    var res = await OD.loadRemote(function (f) { setLoading('원드라이브에서 받는 중…\n' + f); });
+    Object.assign(this, res.data);
+    this.lastCheck = Date.now();
+  },
+  refresh: async function (quiet) {
+    var OD = window.PH_ONEDRIVE; if (!OD || this.demo) return;
+    this.lastCheck = Date.now();
+    try {
+      var res = await OD.loadRemote();
+      document.getElementById('reloginBtn').style.display = 'none';
+      if (res.changed) {
+        Object.assign(this, res.data);
+        setYearRange(); buildSelects(); select(selDate, true);
+        toast('새 기록을 불러왔어요');
+      } else if (!quiet) toast('최신 상태예요');
+    } catch (e) {
+      if (e.message === 'LOGIN_REQUIRED') document.getElementById('reloginBtn').style.display = 'inline-block';
+      else if (!quiet) toast('새 기록 확인 실패');
+    }
+  },
+  day: function (dk) {
+    var d = Object.assign({}, this.db[dk] || {});
+    d.photos = this.photos[dk] || [];
+    d.weather = this.weather[dk] || null;
+    return d;
+  },
+  has: function (dk) { return !!(this.db[dk] || this.photos[dk]); }
+};
+
+/* ── 상태 ── */
+var DOW = ['일','월','화','수','목','금','토'];
+var selDate, calY, calM, minYear = 2004, maxYear = new Date().getFullYear();
+var PHOTO_FIRST = 9;
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function parse(dk) { var p = dk.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+// 식단 칸은 PC판처럼 굵은 글씨 등 서식을 유지하되, 위험한 태그는 제거
+function safeHtml(s) {
+  return String(s || '').replace(/<(?!\/?(span|b|strong|i|em|br|u)\b)[^>]*>/gi, '')
+                        .replace(/\son\w+\s*=\s*(".*?"|'.*?'|[^\s>]+)/gi, '')
+                        .replace(/\n/g, '<br>');
+}
+function stars(s) {
+  if (!s) return '';
+  var n = parseFloat(s); if (!isNaN(n)) return n.toFixed(1);
+  var t = (s.match(/★/g) || []).length + (s.match(/☆/g) || []).length * .5;
+  return t ? t.toFixed(1) : s;
+}
+
+/* ── 시작 ── */
+(async function start() {
+  try {
+    await Store.init();
+  } catch (e) {
+    setLoading(e.message === 'LOGIN_REQUIRED' ? '로그인이 필요해요.' : e.message, !!window.PH_ONEDRIVE);
+    return;
+  }
+  setYearRange();
+  var keys = Object.keys(Store.db).sort();
+  buildSelects();
+  var t = key(new Date());
+  if (!Store.has(t) && Store.demo) t = keys[keys.length - 1];  // 미리보기: 마지막 기록일
+  select(t, true);
+  document.getElementById('loading').style.display = 'none';
+  layoutTop();
+  window.addEventListener('resize', layoutTop);
+  initSwipe();
+  if (Store.refreshLater) Store.refresh(true);
+  document.addEventListener('visibilitychange', function () {   // 앱으로 돌아올 때 10분 지났으면 새 기록 확인
+    if (document.visibilityState === 'visible' && Date.now() - (Store.lastCheck || 0) > 10 * 60 * 1000) Store.refresh(true);
+  });
+  if ('serviceWorker' in navigator && !Store.demo && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+})();
+
+function setLoading(msg, showLogin) {
+  document.getElementById('loadingMsg').innerHTML = esc(msg).replace(/\n/g, '<br>');
+  document.getElementById('loginBtn').style.display = showLogin ? 'inline-block' : 'none';
+}
+function setYearRange() {
+  var keys = Object.keys(Store.db).sort();
+  if (keys.length) { minYear = +keys[0].slice(0, 4); maxYear = Math.max(new Date().getFullYear(), +keys[keys.length - 1].slice(0, 4)); }
+}
+
+function layoutTop() {
+  document.getElementById('spacerTop').style.height = document.getElementById('top').offsetHeight + 'px';
+}
+
+/* ── 날짜 이동 ── */
+function select(dk, instant) {
+  selDate = dk;
+  var d = parse(dk);
+  calY = d.getFullYear(); calM = d.getMonth() + 1;
+  var dow = d.getDay(), hol = Store.holidays[dk];
+  document.getElementById('dateMain').innerHTML =
+    d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() +
+    '<span class="dow ' + (dow === 6 ? 'sat' : (dow === 0 || hol) ? 'sun' : '') + '">' + DOW[dow] + '</span>' +
+    '<span class="caret">' + (document.getElementById('calWrap').classList.contains('open') ? '▲' : '▼') + '</span>';
+  var w = Store.weather[dk], sub = [];
+  if (hol) sub.push('<span class="hol">' + esc(hol) + '</span>');
+  if (w) {
+    var tt = [w.tmin, w.tmax].filter(function (x) { return x !== null && x !== undefined; }).map(function (x) { return Math.round(x) + '°'; }).join(' / ');
+    sub.push(esc(w.icon + ' ' + w.desc) + (tt ? '  ' + tt : ''));
+  }
+  var ago = yearsAgo(d); if (ago) sub.push(ago);
+  document.getElementById('dateSub').innerHTML = sub.join(' · ');
+  drawCal();
+  render(Store.day(dk), instant);
+}
+function yearsAgo(d) {
+  var now = new Date(); now.setHours(0, 0, 0, 0);
+  var days = Math.round((now - d) / 864e5);
+  if (days === 0) return '오늘';
+  if (days === 1) return '어제';
+  if (days < 0) return '';
+  if (days < 365) return days + '일 전';
+  return Math.floor(days / 365.25) + '년 전';
+}
+function step(n, instant) {
+  var d = parse(selDate); d.setDate(d.getDate() + n);
+  select(key(d), instant);
+}
+function goToday() { select(key(new Date())); closeCal(); }
+
+/* ── 달력 ── */
+function toggleCal() {
+  var w = document.getElementById('calWrap');
+  w.classList.toggle('open');
+  select(selDate, true);
+  setTimeout(layoutTop, 300);
+}
+function closeCal() {
+  var w = document.getElementById('calWrap');
+  if (w.classList.contains('open')) { w.classList.remove('open'); select(selDate, true); setTimeout(layoutTop, 300); }
+}
+function calMove(n) {
+  var m = calM + n, y = calY;
+  if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+  if (y < minYear || y > maxYear) return;     // 기록 범위 밖이면 멈춤
+  calY = y; calM = m;
+  drawCal();
+}
+function buildSelects() {
+  var ys = document.getElementById('yearSel'), ms = document.getElementById('monthSel'), h = '';
+  for (var y = maxYear; y >= minYear; y--) h += '<option value="' + y + '">' + y + '년</option>';
+  ys.innerHTML = h; h = '';
+  for (var m = 1; m <= 12; m++) h += '<option value="' + m + '">' + m + '월</option>';
+  ms.innerHTML = h;
+}
+function drawCal() {
+  document.getElementById('yearSel').value = calY;
+  document.getElementById('monthSel').value = calM;
+  var g = document.getElementById('calGrid'), h = '';
+  var off = (new Date(calY, calM - 1, 1).getDay() + 6) % 7;
+  var total = new Date(calY, calM, 0).getDate(), today = key(new Date());
+  for (var i = 0; i < off; i++) h += '<div></div>';
+  for (var d = 1; d <= total; d++) {
+    var dk = calY + '-' + pad(calM) + '-' + pad(d), dow = new Date(calY, calM - 1, d).getDay();
+    var c = 'day' + (Store.has(dk) ? ' has' : '') + (dow === 6 ? ' sat' : '') + (dow === 0 ? ' sun' : '') +
+            (Store.holidays[dk] ? ' hol' : '') + (dk === today ? ' today' : '') + (dk === selDate ? ' sel' : '');
+    var r = Store.db[dk] || {}, dots = '';
+    if (r.diary) dots += '<i class="dot d-diary"></i>';
+    if (r.meals) dots += '<i class="dot d-meal"></i>';
+    if ((r.movies && r.movies.length) || (r.ott_movies && r.ott_movies.length)) dots += '<i class="dot d-movie"></i>';
+    if (Store.photos[dk]) dots += '<i class="dot d-photo"></i>';
+    h += '<div class="' + c + '" onclick="pick(\'' + dk + '\')"><span class="n">' + d + '</span><div class="dots">' + dots + '</div></div>';
+  }
+  g.innerHTML = h;
+}
+function pick(dk) { select(dk); closeCal(); }
+
+/* ── 본문 그리기 ── */
+function render(data, instant) {
+  var el = document.getElementById('content');
+  var html = '';
+  var meals = data.meals || {};
+  var hasMeals = meals.breakfast || meals.lunch || meals.dinner;
+  var movies = [];
+  (data.movies || []).forEach(function (m) {
+    movies.push({ title: m.title, rating: m.rating, meta: [m.theater, m.people, m.time].filter(Boolean).join(' · '), review: m.review });
+  });
+  (data.ott_movies || []).forEach(function (m) {
+    movies.push({ title: m.title, rating: m.rating, meta: m.platform, review: m.review || '', rewatch: m.rewatch });
+  });
+
+  if (!data.diary && !hasMeals && !movies.length && !data.photos.length) {
+    html = '<div class="empty">NO RECORDS</div>';
+  }
+
+  // 일지
+  if (data.diary) {
+    var lines = data.diary.split('\n'), sym = '', body = lines;
+    if (lines.length > 1) {
+      var f = lines[0].trim();
+      if (/[\u24B6-\u24FF\u2460-\u2473]/.test(f) || (/^[A-Z\s]+$/.test(f) && f.length <= 6)) { sym = f; body = lines.slice(1); }
+    }
+    html += '<div class="section"><div class="sec-h">일지</div><div class="card">';
+    if (sym) {
+      html += '<div class="syms">';
+      sym.split(/\s+/).forEach(function (t) {
+        if (!t) return;
+        var red = /[\u24D0-\u24E9]/.test(t) || /^[A-Z]+$/.test(t);
+        html += '<span class="sym ' + (red ? 'sym-red' : 'sym-blue') + '">' + esc(t) + '</span>';
+      });
+      html += '</div>';
+    }
+    html += '<div class="diary">' + esc(body.join('\n').trim()) + '</div></div></div>';
+  }
+
+  // 식단
+  if (hasMeals) {
+    html += '<div class="section"><div class="sec-h">식단</div><div class="card">';
+    [['breakfast', '아침'], ['lunch', '점심'], ['dinner', '저녁']].forEach(function (m) {
+      var v = meals[m[0]];
+      html += '<div class="meal"><div class="meal-lbl">' + m[1] + '</div>' +
+              '<div class="meal-txt' + (v ? '' : ' empty') + '">' + (v ? safeHtml(v) : '—') + '</div></div>';
+    });
+    html += '</div></div>';
+  }
+
+  // 영화
+  if (movies.length) {
+    html += '<div class="section"><div class="sec-h">영화</div>';
+    movies.forEach(function (m) {
+      html += '<div class="card movie"><div class="movie-top"><span class="movie-title">' + esc(m.title) + '</span>' +
+        '<span class="movie-rate">' + (m.rewatch ? '<span class="rewatch">재감상</span>' : '') + (m.rating ? '★ ' + stars(m.rating) : '') + '</span></div>' +
+        (m.meta ? '<div class="movie-meta">' + esc(m.meta) + '</div>' : '') +
+        (m.review ? '<div class="movie-review">' + esc(m.review) + '</div>' : '') + '</div>';
+    });
+    html += '</div>';
+  }
+
+  // 사진
+  if (data.photos.length) {
+    var n = data.photos.length;
+    html += '<div class="section"><div class="sec-h"><span>사진</span><span>' + n + '장</span></div><div class="photos">';
+    data.photos.forEach(function (p, i) {
+      var hidden = (n > PHOTO_FIRST && i >= PHOTO_FIRST - 1);
+      html += '<div class="ph' + (hidden ? ' hidden' : '') + '" data-i="' + i + '" onclick="openViewer(' + i + ')">' + photoInner(p) + '</div>';
+    });
+    if (n > PHOTO_FIRST) {
+      html += '<div class="ph-more" onclick="morePhotos(this)">+' + (n - PHOTO_FIRST + 1) + '<span>더 보기</span></div>';
+    }
+    html += '</div></div>';
+  }
+
+  var draw = function () {
+    el.innerHTML = html;
+    document.getElementById('scroll').scrollTop = 0;
+    loadThumbs(el);
+    el.classList.remove('fade');
+  };
+  if (instant) draw(); else { el.classList.add('fade'); setTimeout(draw, 120); }
+}
+function fileName(p) { return p.split(/[\\/]/).pop(); }
+function photoInner(p) {
+  return '<div class="ph-name">' + esc(fileName(p)) + '</div>';
+}
+// 화면에 보이는 사진 칸에 원드라이브 썸네일 채우기
+async function loadThumbs(root) {
+  if (!window.PH_ONEDRIVE || Store.demo) return;
+  var ps = Store.photos[selDate] || [], cells = [];
+  root.querySelectorAll('.ph:not(.hidden):not(.loaded)').forEach(function (c) { c.classList.add('loaded'); cells.push(c); });
+  if (!cells.length) return;
+  var paths = cells.map(function (c) { return ps[+c.dataset.i]; });
+  try {
+    var t = await PH_ONEDRIVE.thumbs(paths);
+    cells.forEach(function (c, k) {
+      var u = (t[paths[k]] || {}).m; if (!u || !c.isConnected) return;
+      var img = new Image(); img.onload = function () { img.classList.add('on'); }; img.src = u;
+      c.innerHTML = ''; c.appendChild(img);
+    });
+  } catch (e) {
+    cells.forEach(function (c) { c.classList.remove('loaded'); });
+    if (e.message === 'LOGIN_REQUIRED') document.getElementById('reloginBtn').style.display = 'inline-block';
+  }
+}
+function morePhotos(btn) {
+  var grid = btn.parentNode;
+  grid.querySelectorAll('.ph.hidden').forEach(function (e) { e.classList.remove('hidden'); });
+  btn.remove();
+  loadThumbs(grid);
+}
+
+/* ── 사진 뷰어 (좌우로 넘기기) ── */
+var vIdx = 0;
+function openViewer(i) {
+  vIdx = i; showViewer();
+  var v = document.getElementById('viewer'); v.style.transition = 'none'; v.style.background = '#000';
+  slideSet(document.getElementById('viewerImg'), 0, 0, 1);
+  v.classList.add('open');
+}
+function closeViewer() { document.getElementById('viewer').classList.remove('open'); }
+function showViewer() {
+  var ps = Store.photos[selDate] || [], p = ps[vIdx], box = document.getElementById('viewerImg');
+  document.getElementById('viewerCount').textContent = (vIdx + 1) + ' / ' + ps.length;
+  document.getElementById('viewerCap').textContent = fileName(p);
+  if (!window.PH_ONEDRIVE || Store.demo) {
+    box.innerHTML = '<div class="ph-name">' + esc(fileName(p)) + '<br><br>(실제 앱에서는 사진이 표시됩니다)</div>';
+    return;
+  }
+  box.innerHTML = '<div class="ph-name">불러오는 중…</div>';
+  var want = vIdx;
+  PH_ONEDRIVE.thumbs([p]).then(function (t) {
+    if (want !== vIdx) return;
+    var u = (t[p] || {}).l || (t[p] || {}).m;
+    box.innerHTML = u ? '<img src="' + esc(u) + '">' : '<div class="ph-name">사진을 찾지 못했어요<br>' + esc(fileName(p)) + '</div>';
+  }).catch(function () {
+    if (want === vIdx) box.innerHTML = '<div class="ph-name">사진을 불러오지 못했어요</div>';
+  });
+}
+
+/* ── 손가락으로 밀기 (터치·마우스 모두 동작) ──
+   본문: 좌우 → 하루씩 이동
+   달력: 좌우 → 이전 달/다음 달
+   사진 뷰어: 좌우 → 이전/다음 사진, 아래로 → 닫기 */
+var _dragged = false;   // 밀기 직후의 클릭(날짜 선택 등)은 무시
+document.addEventListener('click', function (e) {
+  if (_dragged) { e.stopPropagation(); e.preventDefault(); _dragged = false; }
+}, true);
+
+function addDrag(el, h) {
+  var x0, y0, id = null, axis = null;
+  el.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY; axis = null; _dragged = false;
+  });
+  el.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== id) return;
+    var dx = e.clientX - x0, dy = e.clientY - y0;
+    if (!axis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+      axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (axis === 'y' && !h.down) { id = null; return; }   // 세로는 스크롤에 맡김
+      try { el.setPointerCapture(id); } catch (_) {}
+    }
+    if (axis && h.move) h.move(axis === 'x' ? dx : 0, axis === 'y' ? Math.max(0, dy) : 0);
+  });
+  function end(e) {
+    if (e.pointerId !== id) return;
+    var dx = e.clientX - x0, dy = e.clientY - y0, w = el.clientWidth || window.innerWidth;
+    id = null;
+    if (!axis) return;
+    _dragged = true; setTimeout(function () { _dragged = false; }, 50);
+    if (axis === 'x' && Math.abs(dx) > Math.min(80, w * .18)) h.side(dx < 0 ? 1 : -1, dx);
+    else if (axis === 'y' && h.down && dy > 110) h.down(dy);
+    else if (h.cancel) h.cancel();
+    axis = null;
+  }
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', function (e) { if (e.pointerId === id) { id = null; axis = null; if (h.cancel) h.cancel(); } });
+}
+
+function slideSet(el, x, y, op, anim) {
+  el.style.transition = anim ? 'transform .22s ease, opacity .22s ease' : 'none';
+  el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  if (op !== undefined) el.style.opacity = op;
+}
+
+function initSwipe() {
+  // 본문: 하루씩
+  var content = document.getElementById('content');
+  addDrag(document.getElementById('scroll'), {
+    move: function (dx) { slideSet(content, dx * .35, 0, 1 - Math.min(.5, Math.abs(dx) / 600)); },
+    side: function (dir) {
+      slideSet(content, -dir * 60, 0, 0, true);
+      setTimeout(function () { step(dir, true); slideSet(content, dir * 60, 0, 0); requestAnimationFrame(function () { slideSet(content, 0, 0, 1, true); }); }, 160);
+    },
+    cancel: function () { slideSet(content, 0, 0, 1, true); }
+  });
+
+  // 달력: 한 달씩
+  var grid = document.getElementById('calGrid');
+  addDrag(document.getElementById('calWrap'), {
+    move: function (dx) { slideSet(grid, dx * .6, 0, 1 - Math.min(.6, Math.abs(dx) / 400)); },
+    side: function (dir) {
+      slideSet(grid, -dir * 120, 0, 0, true);
+      setTimeout(function () { calMove(dir); slideSet(grid, dir * 120, 0, 0); requestAnimationFrame(function () { slideSet(grid, 0, 0, 1, true); }); }, 160);
+    },
+    cancel: function () { slideSet(grid, 0, 0, 1, true); }
+  });
+
+  // 사진 뷰어
+  var vimg = document.getElementById('viewerImg'), viewer = document.getElementById('viewer');
+  addDrag(viewer, {
+    move: function (dx, dy) {
+      slideSet(vimg, dx, dy, 1);
+      viewer.style.background = 'rgba(0,0,0,' + (1 - Math.min(.7, dy / 400)) + ')';
+    },
+    side: function (dir) {
+      var n = (Store.photos[selDate] || []).length, next = vIdx + dir;
+      if (next < 0 || next >= n) { this.cancel(); return; }           // 처음/끝이면 제자리로
+      slideSet(vimg, -dir * window.innerWidth, 0, 1, true);
+      setTimeout(function () {
+        vIdx = next; showViewer();
+        slideSet(vimg, dir * window.innerWidth, 0, 1);
+        requestAnimationFrame(function () { slideSet(vimg, 0, 0, 1, true); });
+      }, 200);
+    },
+    down: function () {
+      slideSet(vimg, 0, window.innerHeight, 0, true);
+      viewer.style.transition = 'background .22s'; viewer.style.background = 'rgba(0,0,0,0)';
+      setTimeout(closeViewer, 220);
+    },
+    cancel: function () { slideSet(vimg, 0, 0, 1, true); viewer.style.background = '#000'; }
+  });
+
+  // 컴퓨터에서 미리볼 때: 키보드 ← → Esc
+  document.addEventListener('keydown', function (e) {
+    var open = viewer.classList.contains('open');
+    if (e.key === 'Escape' && open) closeViewer();
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      var d = e.key === 'ArrowLeft' ? -1 : 1;
+      if (open) { var n = (Store.photos[selDate] || []).length; vIdx = Math.min(n - 1, Math.max(0, vIdx + d)); showViewer(); }
+      else step(d);
+    }
+  });
+}
+
+function soon() { toast('2차에서 만들 화면이에요'); }
+var _tt;
+function toast(m) {
+  var t = document.getElementById('toast'); t.textContent = m; t.classList.add('show');
+  clearTimeout(_tt); _tt = setTimeout(function () { t.classList.remove('show'); }, 1600);
+}
+</script>
+</body>
+</html>
