@@ -192,6 +192,8 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 .mtitle { flex: 1; font-size: 15.5px; color: #eee; font-weight: 600; }
 .mrate { font-size: 13px; color: #f0c05a; font-weight: 700; flex-shrink: 0; }
 .mmeta { font-size: 12.5px; color: #777; margin: 2px 0 0 42px; }
+.mkind { font-size: 10.5px; border-radius: 6px; padding: 0 5px; margin-right: 5px; vertical-align: 2px; font-weight: 600; }
+.mkind.t { color: #c9a25a; border: 1px solid #5a4a20; } .mkind.o { color: #4a8aef; border: 1px solid #1f3a66; }
 .mrev { font-size: 13.5px; color: #a0a0a0; margin: 4px 0 0 42px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; }
 
 /* 더보기 */
@@ -326,7 +328,9 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
     <div class="seg" id="movieSeg">
       <button class="on" data-k="theater" onclick="movieKind('theater')">극장</button>
       <button data-k="ott" onclick="movieKind('ott')">OTT</button>
+      <button data-k="all" onclick="movieKind('all')">통합</button>
     </div>
+    <div class="ychips" id="movieYears"></div>
     <div class="sbox">
       <input class="sinput" id="movieInput" type="search" placeholder="제목·극장·함께 본 사람·리뷰" autocomplete="off" oninput="movieSoon()">
       <button class="sbtn" id="movieSortBtn" onclick="toggleMovieSort()">최신순</button>
@@ -1293,12 +1297,13 @@ function moreSearch() {
 /* =========================================================
    영화 — 극장 / OTT 관람 기록
    ========================================================= */
-var mKind = 'theater', mSort = 'desc', mList = [], mShown = 0, _mt;
+var mKind = 'theater', mSort = 'desc', mYear = 'all', mList = [], mShown = 0, _mt;
 function movieKind(k) {
   mKind = k;
   document.querySelectorAll('#movieSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
   renderMovies();
 }
+function movieYear(y) { mYear = y; renderMovies(); }
 function toggleMovieSort() {
   mSort = mSort === 'desc' ? 'asc' : 'desc';
   document.getElementById('movieSortBtn').textContent = mSort === 'desc' ? '최신순' : '오래된순';
@@ -1306,18 +1311,32 @@ function toggleMovieSort() {
 }
 function movieSoon() { clearTimeout(_mt); _mt = setTimeout(renderMovies, 200); }
 function renderMovies() {
-  var field = mKind === 'theater' ? 'movies' : 'ott_movies', all = [];
+  var all = [];
   Object.keys(Store.db).sort().forEach(function (dk) {
-    (Store.db[dk][field] || []).forEach(function (m) { all.push({ dk: dk, m: m }); });
+    var r = Store.db[dk];
+    if (mKind !== 'ott') (r.movies || []).forEach(function (m) { all.push({ dk: dk, m: m, k: 't' }); });
+    if (mKind !== 'theater') (r.ott_movies || []).forEach(function (m) { all.push({ dk: dk, m: m, k: 'o' }); });
   });
   all.forEach(function (x, i) { x.no = i + 1; });   // 관람 순번 (오래된 것부터)
+  // 연도 선택
+  var ys = {}; all.forEach(function (x) { ys[x.dk.slice(0, 4)] = 1; });
+  var years = Object.keys(ys).sort().reverse();
+  if (mYear !== 'all' && !ys[mYear]) mYear = 'all';
+  var ch = '<button class="chip' + (mYear === 'all' ? ' on' : '') + '" onclick="movieYear(\'all\')">전체</button>';
+  years.forEach(function (y) { ch += '<button class="chip' + (mYear === y ? ' on' : '') + '" onclick="movieYear(\'' + y + '\')">' + y + '</button>'; });
+  var yc = document.getElementById('movieYears'); yc.innerHTML = ch;
+  var on = yc.querySelector('.chip.on'); if (on && mYear !== 'all') on.scrollIntoView({ inline: 'center', block: 'nearest' });
+
   var q = document.getElementById('movieInput').value.trim().toLowerCase();
-  mList = !q ? all : all.filter(function (x) {
+  mList = all.filter(function (x) {
+    if (mYear !== 'all' && x.dk.slice(0, 4) !== mYear) return false;
+    if (!q) return true;
     var m = x.m;
     return [m.title, m.theater, m.people, m.platform, m.review].join(' ').toLowerCase().indexOf(q) >= 0;
   });
   if (mSort === 'desc') mList = mList.slice().reverse();
-  document.getElementById('movieCount').textContent = q ? mList.length + ' / ' + all.length + '편' : all.length + '편';
+  var filtered = q || mYear !== 'all';
+  document.getElementById('movieCount').textContent = filtered ? mList.length + ' / ' + all.length + '편' : all.length + '편';
   var body = document.getElementById('movieBody');
   body.innerHTML = mList.length ? '' : '<div class="vhint">기록이 없어요.</div>';
   body.scrollTop = 0; mShown = 0;
@@ -1328,9 +1347,9 @@ function moreMovies() {
   if (old) old.remove();
   var h = '';
   mList.slice(mShown, mShown + 80).forEach(function (x) {
-    var m = x.m, meta = mKind === 'theater' ? [m.theater, m.people].filter(Boolean).join(' · ') : (m.platform || '');
+    var m = x.m, meta = x.k === 't' ? [m.theater, m.people].filter(Boolean).join(' · ') : (m.platform || '');
     h += '<div class="mrow" onclick="openDay(\'' + x.dk + '\')"><div class="mrow-top"><span class="mno">' + x.no + '</span>' +
-      '<span class="mtitle">' + esc(m.title) + (m.rewatch ? ' <span class="rewatch">재감상</span>' : '') + '</span>' +
+      '<span class="mtitle">' + (mKind === 'all' ? '<span class="mkind ' + x.k + '">' + (x.k === 't' ? '극장' : 'OTT') + '</span>' : '') + esc(m.title) + (m.rewatch ? ' <span class="rewatch">재감상</span>' : '') + '</span>' +
       (m.rating ? '<span class="mrate">★ ' + stars(m.rating) + '</span>' : '') + '</div>' +
       '<div class="mmeta">' + x.dk.replace(/-/g, '.') + (meta ? ' · ' + esc(meta) : '') + '</div>' +
       (m.review ? '<div class="mrev">' + esc(m.review) + '</div>' : '') + '</div>';
