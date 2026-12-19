@@ -117,16 +117,31 @@
   // 바뀐 파일만 새로 받음 (eTag 비교)
   async function syncFile(name) {
     var cached = await idbGet(name);
-    var r = await graph('/me/drive/root:/' + enc(CFG.DATA_PATH + '/' + name) + '?$select=eTag,size,@microsoft.graph.downloadUrl');
+    var itemPath = '/me/drive/root:/' + enc(CFG.DATA_PATH + '/' + name);
+    var r = await graph(itemPath);
     if (r.status === 404) return { data: cached ? cached.data : {}, changed: false, missing: true };
     if (!r.ok) throw new Error(name + ' 정보를 읽지 못했습니다 (' + r.status + ')');
     var meta = await r.json();
     if (cached && cached.etag === meta.eTag) return { data: cached.data, changed: false };
-    var f = await fetch(meta['@microsoft.graph.downloadUrl']);
-    if (!f.ok) throw new Error(name + ' 다운로드 실패');
-    var data = await f.json();
+    var data = await download(itemPath, meta);
     await idbPut(name, { etag: meta.eTag, data: data, at: Date.now() });
     return { data: data, changed: true };
+  }
+
+  // 파일 내용 받기: 원드라이브가 준 다운로드 주소 → 안 되면 Graph content 주소
+  async function download(itemPath, meta) {
+    var url = meta['@microsoft.graph.downloadUrl'] || meta['@content.downloadUrl'], f, why = '';
+    if (url) {
+      try { f = await fetch(url); if (!f.ok) { why = 'A' + f.status; f = null; } }
+      catch (e) { why = 'A-' + e.message; f = null; }
+    } else why = 'A-nourl';
+    if (!f) {
+      try { f = await graph(itemPath + ':/content'); if (!f.ok) { why += ' B' + f.status; f = null; } }
+      catch (e) { if (e.message === 'LOGIN_REQUIRED') throw e; why += ' B-' + e.message; f = null; }
+    }
+    if (!f) throw new Error(itemPath.split('/').pop() + ' 다운로드 실패 (' + why + ')');
+    var text = await f.text();
+    return JSON.parse(text.replace(/^\uFEFF/, ''));
   }
 
   function pack(o) {
