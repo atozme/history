@@ -13,7 +13,7 @@
   var GRAPH = 'https://graph.microsoft.com/v1.0';
   var SCOPE = 'Files.Read offline_access';
   var REDIRECT = location.origin + location.pathname;
-  var FILES = ['database.json', 'photo_index.json', 'weather_cache.json', 'holidays.json'];
+  var FILES = ['database.json', 'photo_index.json', 'weather_cache.json', 'holidays.json', 'people.json', 'movie_stats_extra.json', 'sex_stats.json'];
   var LS = 'ph_auth';
 
   /* ── 로그인 ── */
@@ -145,7 +145,8 @@
   }
 
   function pack(o) {
-    return { db: o['database.json'] || {}, photos: o['photo_index.json'] || {}, weather: o['weather_cache.json'] || {}, holidays: o['holidays.json'] || {} };
+    return { db: o['database.json'] || {}, photos: o['photo_index.json'] || {}, weather: o['weather_cache.json'] || {}, holidays: o['holidays.json'] || {},
+             people: o['people.json'] || {}, movieExtra: o['movie_stats_extra.json'] || null, sex: o['sex_stats.json'] || null };
   }
 
   // 아이폰에 저장해 둔 데이터 (인터넷 없어도 바로 열림)
