@@ -372,7 +372,7 @@ document.write('<script src="config.js?t=' + Date.now() + '"><\/script><script s
    - 미리보기: window.PH_DEMO 에 담긴 샘플 데이터 사용
    ========================================================= */
 var Store = {
-  db: {}, photos: {}, weather: {}, holidays: {}, people: {}, movieExtra: null, sex: null,
+  db: {}, photos: {}, weather: {}, holidays: {}, people: {}, peopleExtra: {}, movieExtra: null, sex: null,
   demo: false,
   init: async function () {
     if (window.PH_DEMO) { this.demo = true; Object.assign(this, window.PH_DEMO); return; }
@@ -1019,7 +1019,8 @@ function searchFor(q) {
 /* ── 인물 ── people.json: {이름: [부르는 이름들]} */
 function peopleList() {
   var b = sub('인물'), P = Store.people || {};
-  var names = Object.keys(P);
+  var hid = {}; ((Store.peopleExtra || {}).hidden || []).forEach(function (n) { hid[n] = 1; });
+  var names = Object.keys(P).filter(function (n) { return !hid[n]; });   // PC에서 숨긴 인물은 빼고
   if (!names.length) { b.innerHTML = '<div class="vhint">인물 목록(people.json)이 없어요.<br>PC 데이터 폴더에 people.json이 있는지 확인해 주세요.</div>'; return; }
   b.innerHTML = '<div class="vhint">세는 중…</div>';
   setTimeout(function () {
