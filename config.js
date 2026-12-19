@@ -3,7 +3,7 @@
 // ================================================
 window.PH_CONFIG = {
   // Azure에서 받은 "애플리케이션(클라이언트) ID"를 따옴표 안에 붙여 넣으세요.
-  CLIENT_ID: '',
+  CLIENT_ID: '5eddb3b0-c2f9-4818-ab50-7a046513f91d',
 
   // 원드라이브 안의 데이터 폴더 (PC 프로그램 config.py의 DATA_FOLDER와 같은 곳)
   DATA_PATH: 'PersonalHistory/data'
