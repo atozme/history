@@ -37,17 +37,17 @@ button { font-family: inherit; color: inherit; background: none; border: none; c
   padding: calc(var(--safe-top) + 14px) 12px 8px;
 }
 .top-row1 { display: flex; align-items: center; justify-content: space-between; height: 28px; }
-.app-title { font-family: 'Courier New', monospace; font-size: 11px; letter-spacing: .3em; color: #555; font-weight: 700; }
-.pill { font-size: 12px; color: #999; border: 1px solid #2a2a2a; border-radius: 14px; padding: 3px 12px; }
+.app-title { font-family: 'Courier New', monospace; font-size: 11px; letter-spacing: .3em; color: #8a8a8a; font-weight: 700; }
+.pill { font-size: 12.5px; color: #d8d8d8; border: 1px solid #3a3a3a; background: #161616; border-radius: 14px; padding: 4px 12px; }
 .pill:active { background: #222; }
 .date-row { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
-.nav-arrow { width: 44px; height: 44px; font-size: 26px; color: #555; display: flex; align-items: center; justify-content: center; border-radius: 22px; }
+.nav-arrow { width: 44px; height: 44px; font-size: 26px; color: #888; display: flex; align-items: center; justify-content: center; border-radius: 22px; }
 .nav-arrow:active { background: #1c1c1c; color: #aaa; }
 .date-btn { flex: 1; text-align: center; padding: 2px 0; }
 .date-main { font-size: 20px; font-weight: 700; letter-spacing: -.01em; color: #eee; }
 .date-main .dow { font-weight: 500; color: #888; margin-left: 4px; }
 .date-main .dow.sat { color: var(--sat); } .date-main .dow.sun { color: var(--sun); }
-.date-sub { font-size: 12.5px; color: var(--dim); min-height: 18px; }
+.date-sub { font-size: 13px; color: #a0a0a0; min-height: 18px; }
 .date-sub .hol { color: var(--red); }
 .caret { font-size: 10px; color: #555; margin-left: 4px; vertical-align: middle; }
 
@@ -567,7 +567,11 @@ function stars(s) {
   buildSelects();
   var t = key(new Date());
   if (!Store.has(t) && Store.demo) t = keys[keys.length - 1];  // 미리보기: 마지막 기록일
+  var resume = null;
+  try { resume = JSON.parse(sessionStorage.getItem('ph_resume') || 'null'); sessionStorage.removeItem('ph_resume'); } catch (e) {}
+  if (resume && resume.sel) t = resume.sel;
   select(t, true);
+  if (resume && resume.tab && resume.tab !== 'day') { if (resume.hk) histKey = resume.hk; showTab(resume.tab, true); }
   document.getElementById('loading').style.display = 'none';
   layoutTop();
   window.addEventListener('resize', layoutTop);
@@ -1609,7 +1613,7 @@ function randomDay() {
 /* ── Face ID 잠금 (아이폰 패스키 기능 사용) ──
    켜면 이 앱 전용 패스키를 하나 만들고, 잠금을 풀 때 그 패스키로 Face ID 확인을 받음.
    기록이 서버로 가지 않고, 아이폰 안에서만 확인함. */
-var LOCK_AFTER = 60 * 1000, _hiddenAt = 0;
+var LOCK_AFTER = 15 * 1000, _hiddenAt = 0, _unlockedAt = 0;   // 15초 넘게 나갔다 오면 잠금
 function lockId() { try { return localStorage.getItem('ph_lock_id'); } catch (e) { return null; } }
 function rnd(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
 function toB64u(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
@@ -1646,16 +1650,25 @@ var _unlocking = false;
 async function unlock(auto) {
   if (_unlocking) return; _unlocking = true;
   var msg = document.getElementById('lockMsg'); msg.textContent = '';
-  try { await faceCheck(); document.getElementById('lock').classList.remove('on'); }
+  try { await faceCheck(); document.getElementById('lock').classList.remove('on'); _unlockedAt = Date.now(); }
   catch (e) { msg.textContent = auto ? '' : '확인되지 않았어요. 다시 눌러 주세요.'; }
   _unlocking = false;
 }
 // 앱을 열면 바로 Face ID 요청 (아이폰이 막으면 버튼으로)
 if (lockId() && document.getElementById('lock').classList.contains('on')) setTimeout(function () { unlock(true); }, 50);
 document.addEventListener('visibilitychange', function () {
-  if (!lockId()) return;
-  if (document.visibilityState === 'hidden') _hiddenAt = Date.now();
-  else if (_hiddenAt && Date.now() - _hiddenAt > LOCK_AFTER) { document.getElementById('lock').classList.add('on'); closeViewer(); setTimeout(function () { unlock(true); }, 50); }
+  if (!lockId() || _unlocking) return;                       // Face ID 창이 떠 있는 동안은 무시
+  if (document.visibilityState === 'hidden') {
+    _hiddenAt = Date.now();
+    document.getElementById('lock').classList.add('on');      // 앱 전환 화면에도 내용이 안 보이게
+  } else {
+    if (Date.now() - _unlockedAt < 3000) { document.getElementById('lock').classList.remove('on'); return; }
+    if (_hiddenAt && Date.now() - _hiddenAt > LOCK_AFTER) {
+      // 아이폰은 '새로 연 화면'에서만 Face ID를 자동으로 띄워 줌 → 보던 화면을 기억하고 새로 열기
+      try { sessionStorage.setItem('ph_resume', JSON.stringify({ tab: curTab, sel: selDate, hk: histKey })); } catch (e) {}
+      location.reload();
+    } else document.getElementById('lock').classList.remove('on');
+  }
 });
 
 /* =========================================================
