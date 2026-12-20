@@ -95,7 +95,7 @@ button { font-family: inherit; color: inherit; background: none; border: none; c
 .meal:last-child { padding-bottom: 0; }
 .meal-lbl { flex-shrink: 0; width: 34px; font-size: 13px; color: #c9a25a; font-weight: 600; padding-top: 1px; }
 .meal-txt { font-size: 15px; color: #ccc; word-break: keep-all; }
-.meal-txt.empty { color: #3a3a3a; }
+.meal-txt.none { color: #3a3a3a; }
 
 .movie + .movie { margin-top: 10px; }
 .movie-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
@@ -685,7 +685,7 @@ function render(data, instant) {
     [['breakfast', '아침'], ['lunch', '점심'], ['dinner', '저녁']].forEach(function (m) {
       var v = meals[m[0]];
       html += '<div class="meal"><div class="meal-lbl">' + m[1] + '</div>' +
-              '<div class="meal-txt' + (v ? '' : ' empty') + '">' + (v ? safeHtml(v) : '—') + '</div></div>';
+              '<div class="meal-txt' + (v ? '' : ' none') + '">' + (v ? safeHtml(v) : '—') + '</div></div>';
     });
     html += '</div></div>';
   }
