@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="History">
 <meta name="theme-color" content="#0a0a0a">
 <title>PERSONAL HISTORY</title>
@@ -198,9 +198,8 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 .mrow .mgo { display: none; margin: 10px 0 2px 42px; font-size: 13px; color: var(--blue); }
 .mrow.open .mgo { display: inline-block; }
 .mrow.open { background: #151515; }
-.lbl-date { position: relative; }
-.lbl-date input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; -webkit-appearance: none; }
-.lbl-date .caret { font-size: 10px; }
+.mdsel { display: flex; gap: 6px; }
+.mdsel select { background: #1b1b1b; border: 1px solid #2a2a2a; border-radius: 10px; color: #ddd; font: inherit; font-size: 17px; font-weight: 600; padding: 5px 12px; -webkit-appearance: none; appearance: none; text-align: center; }
 .mrev { font-size: 13.5px; color: #a0a0a0; margin: 4px 0 0 42px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; }
 
 /* 더보기 */
@@ -366,8 +365,8 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
     <div class="vtitle">히스토리 <small id="histCount"></small></div>
     <div class="daynav">
       <button class="nav-arrow" onclick="histStep(-1)">‹</button>
-      <label class="lbl lbl-date"><span id="histLabel"></span><span class="caret"> ▼</span>
-        <input type="date" id="histPicker" onchange="pickHistDate(this.value)"></label>
+      <span class="mdsel"><select id="histM" onchange="pickHistMD()"></select><select id="histD" onchange="pickHistMD()"></select></span>
+      <span id="histLabel" style="display:none"></span>
       <button class="nav-arrow" onclick="histStep(1)">›</button>
     </div>
   </div>
@@ -451,7 +450,7 @@ document.write('<script src="config.js?t=' + Date.now() + '"><\/script><script s
    - 미리보기: window.PH_DEMO 에 담긴 샘플 데이터 사용
    ========================================================= */
 var Store = {
-  db: {}, photos: {}, weather: {}, holidays: {}, people: {}, peopleExtra: {}, movieExtra: null, sex: null,
+  db: {}, photos: {}, weather: {}, holidays: {}, people: {}, peopleExtra: {}, movieExtra: null, sex: null, words: null,
   demo: false,
   init: async function () {
     if (window.PH_DEMO) { this.demo = true; Object.assign(this, window.PH_DEMO); return; }
@@ -656,8 +655,6 @@ function render(data, instant) {
     movies.push({ title: m.title, rating: m.rating, meta: m.platform, review: m.review || '', rewatch: m.rewatch });
   });
 
-  var bn = new Date(), by = bn.getMonth() === 11 && bn.getDate() >= 15 ? bn.getFullYear() : (bn.getMonth() === 0 ? bn.getFullYear() - 1 : 0);
-  if (by && Store.has(by + '-06-01') !== undefined) html += '<div class="yr-banner" onclick="openStory(\'' + by + '\')">🎁 <span>' + by + ' 연간 결산<br><small>한 해를 카드로 돌아보기</small></span>›</div>';
   if (!data.diary && !hasMeals && !movies.length && !data.photos.length) {
     html += '<div class="empty">NO RECORDS</div>';
   }
@@ -1054,14 +1051,7 @@ function yearData(Y) {
   });
   r.hot = hot; r.cold = cold;
   // 단어
-  var wc = {}, wp = {};
-  initStopwords();
-  Object.keys(D).forEach(function (k) {
-    var y = k.slice(0, 4); if (y !== Y && y !== prevY) return;
-    var body = splitDiary(D[k].diary).body; if (!body) return;
-    var t = y === Y ? wc : wp;
-    (body.match(/[가-힣]{2,}/g) || []).forEach(function (w) { if (!STOPW || !STOPW[w]) t[w] = (t[w] || 0) + 1; });
-  });
+  var wc = nounCounts(Y), wp = nounCounts(prevY);
   r.words = topN(wc, 8);
   r.rising = Object.keys(wc).filter(function (w) { return wc[w] >= 8; })
     .map(function (w) { return [w, wc[w] / ((wp[w] || 0) + 3), wc[w], wp[w] || 0]; })
@@ -1071,16 +1061,19 @@ function yearData(Y) {
   r.first = dk2[0]; r.last = dk2[dk2.length - 1];
   return r;
 }
-var storyCards = [], storyIdx = 0, storyBg = [];
+var storyCards = [], storyIdx = 0, storyY = '', storyBg = [];
+function storyOpen() { return document.getElementById('story').classList.contains('on'); }
+function storyGo(dk) { navPush(); closeStory(); showTab('day', true); closeCal(); select(dk, true); }
 var BGS = ['linear-gradient(160deg,#2b1d5c,#0f2a4a)', 'linear-gradient(160deg,#5c1d2b,#2a0f1a)', 'linear-gradient(160deg,#1d4d3a,#0c2420)',
   'linear-gradient(160deg,#4a3a12,#1f1608)', 'linear-gradient(160deg,#123d5c,#08182a)', 'linear-gradient(160deg,#4d1d5c,#1f0c2a)'];
-function openStory(Y) {
+function openStory(Y, startIdx) {
+  storyY = Y;
   initStopwords();
   toast('결산을 만드는 중…');
   setTimeout(function () {
     var r = yearData(Y), c = [], prevY = +Y - 1;
     var q = function (dk, text) { return '<div class="sc-quote"><span class="d">' + dk.replace(/-/g, '. ') + ' (' + dowOf(dk) + ')</span>' + esc(text) + '</div>'; };
-    var go = function (dk, label) { return '<button class="sc-go" onclick="event.stopPropagation(); closeStory(); openDay(\'' + dk + '\')">' + (label || '그날 보기') + ' ›</button>'; };
+    var go = function (dk, label) { return '<button class="sc-go" onclick="event.stopPropagation(); storyGo(\'' + dk + '\')">' + (label || '그날 보기') + ' ›</button>'; };
     var lst = function (rows, unit) { return '<div class="sc-list">' + rows.map(function (x, i) { return '<div class="sc-li"><span class="n">' + (i + 1) + '</span><span class="t">' + esc(x[0]) + '</span>' + (x[1] === '' ? '' : '<span class="v">' + cnum(x[1]) + (unit || '') + '</span>') + '</div>'; }).join('') + '</div>'; };
     // 1 표지
     c.push('<div class="sc-kicker">PERSONAL HISTORY</div><div class="sc-title">' + Y + '년을<br>돌아볼까요?</div>' +
@@ -1150,7 +1143,7 @@ function openStory(Y) {
     // 11 처음과 끝
     if (r.first) c.push('<div class="sc-kicker">FIRST & LAST</div><div class="sc-title">' + Y + '년의 처음과 끝</div>' + q(r.first, firstLine(r.first)) +
       (r.last && r.last !== r.first ? q(r.last, firstLine(r.last)) : '') + '<div class="sc-sub" style="margin-top:30px">' + Y + '년, 수고했어요.</div>');
-    storyCards = c; storyIdx = 0;
+    storyCards = c; storyIdx = Math.min(startIdx || 0, c.length - 1);
     document.getElementById('storyYear').textContent = Y + ' 연간 결산';
     document.getElementById('story').classList.add('on');
     showStory();
@@ -1217,15 +1210,20 @@ async function disableLock() {
   catch (e) { toast('확인이 취소됐어요'); }
   if (curTab === 'more') moreMenu();
 }
-async function unlock() {
+var _unlocking = false;
+async function unlock(auto) {
+  if (_unlocking) return; _unlocking = true;
   var msg = document.getElementById('lockMsg'); msg.textContent = '';
   try { await faceCheck(); document.getElementById('lock').classList.remove('on'); }
-  catch (e) { msg.textContent = '확인되지 않았어요. 다시 눌러 주세요.'; }
+  catch (e) { msg.textContent = auto ? '' : '확인되지 않았어요. 다시 눌러 주세요.'; }
+  _unlocking = false;
 }
+// 앱을 열면 바로 Face ID 요청 (아이폰이 막으면 버튼으로)
+if (lockId() && document.getElementById('lock').classList.contains('on')) setTimeout(function () { unlock(true); }, 50);
 document.addEventListener('visibilitychange', function () {
   if (!lockId()) return;
   if (document.visibilityState === 'hidden') _hiddenAt = Date.now();
-  else if (_hiddenAt && Date.now() - _hiddenAt > LOCK_AFTER) { document.getElementById('lock').classList.add('on'); closeViewer(); }
+  else if (_hiddenAt && Date.now() - _hiddenAt > LOCK_AFTER) { document.getElementById('lock').classList.add('on'); closeViewer(); setTimeout(function () { unlock(true); }, 50); }
 });
 
 /* =========================================================
@@ -1491,6 +1489,24 @@ function personView(name) {
 
 /* ── 워드클라우드 ── */
 var STOPW = null;
+// 명사 세기: PC가 형태소 분석으로 만든 words.json이 있으면 그걸 쓰고, 없으면 단순 방식
+function nounCounts(year) {
+  var c = {}, W = Store.words;
+  if (W && Object.keys(W).length) {
+    Object.keys(W).forEach(function (y) {
+      if (year !== 'all' && y !== year) return;
+      W[y].forEach(function (x) { c[x[0]] = (c[x[0]] || 0) + x[1]; });
+    });
+    return c;
+  }
+  initStopwords();
+  Object.keys(Store.db).forEach(function (dk) {
+    if (year !== 'all' && dk.slice(0, 4) !== year) return;
+    var body = splitDiary(Store.db[dk].diary).body; if (!body) return;
+    (body.match(/[가-힣]{2,}/g) || []).forEach(function (w) { if (!STOPW[w]) c[w] = (c[w] || 0) + 1; });
+  });
+  return c;
+}
 function initStopwords() {
   if (STOPW) return;
   {
@@ -1507,12 +1523,7 @@ function wordCloud(year) {
   var b = sub('워드클라우드', yearChips(year, 'wordCloud'));
   b.innerHTML = '<div class="vhint">세는 중…</div>';
   setTimeout(function () {
-    var c = {};
-    Object.keys(Store.db).forEach(function (dk) {
-      if (year !== 'all' && dk.slice(0, 4) !== year) return;
-      var body = splitDiary(Store.db[dk].diary).body; if (!body) return;
-      (body.match(/[가-힣]{2,}/g) || []).forEach(function (w) { if (!STOPW[w]) c[w] = (c[w] || 0) + 1; });
-    });
+    var c = nounCounts(year);
     var top = Object.keys(c).map(function (w) { return [w, c[w]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 60);
     if (!top.length) { b.innerHTML = '<div class="vhint">기록이 없어요.</div>'; return; }
     var max = top[0][1], min = top[top.length - 1][1], COL = ['#4a8aef', '#e0605a', '#c9a25a', '#7ac08a', '#b58ae0', '#ddd'];
@@ -1552,7 +1563,7 @@ function viewScrollEl(t) {
   return document.getElementById({ day: 'scroll', history: 'histBody', search: 'searchBody', movies: 'movieBody', more: 'moreBody' }[t || curTab]);
 }
 function navPush() {
-  navStack.push({ tab: curTab, sel: selDate, hk: histKey, more: moreCur, y: viewScrollEl().scrollTop });
+  navStack.push({ tab: curTab, sel: selDate, hk: histKey, more: moreCur, y: viewScrollEl().scrollTop, story: storyOpen() ? { Y: storyY, idx: storyIdx } : null });
   if (navStack.length > 60) navStack.shift();
   updateBack();
 }
@@ -1564,6 +1575,7 @@ function navBack() {
   else if (st.tab === 'history') { histKey = st.hk; showTab('history', true); }
   else if (st.tab === 'more') { showTab('more', true); if (st.more && st.more !== 'moreMenu()') { try { (new Function(st.more))(); } catch (e) {} } }
   else showTab(st.tab, true);
+  if (st.story) openStory(st.story.Y, st.story.idx);
   updateBack();
   setTimeout(function () { var el = viewScrollEl(st.tab); if (el) el.scrollTop = st.y || 0; }, 60);
 }
@@ -1616,9 +1628,19 @@ function histStep(n) {
   renderHistory();
 }
 function openHistoryFromDay() { navPush(); histKey = selDate.slice(5); showTab('history', true); }
-function pickHistDate(v) { if (v) { histKey = v.slice(5); renderHistory(); } }
+var MDAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function pickHistMD() {
+  var m = +document.getElementById('histM').value, d = Math.min(+document.getElementById('histD').value, MDAYS[m - 1]);
+  histKey = pad(m) + '-' + pad(d); renderHistory();
+}
+function fillMD() {
+  var m = +histKey.slice(0, 2), d = +histKey.slice(3), hm = '', hd = '';
+  for (var i = 1; i <= 12; i++) hm += '<option value="' + i + '"' + (i === m ? ' selected' : '') + '>' + i + '월</option>';
+  for (var j = 1; j <= MDAYS[m - 1]; j++) hd += '<option value="' + j + '"' + (j === d ? ' selected' : '') + '>' + j + '일</option>';
+  document.getElementById('histM').innerHTML = hm; document.getElementById('histD').innerHTML = hd;
+}
 function renderHistory() {
-  try { document.getElementById('histPicker').value = selDate.slice(0, 4) + '-' + histKey; } catch (e) {}
+  fillMD();
   document.getElementById('histLabel').textContent = (+histKey.slice(0, 2)) + '월 ' + (+histKey.slice(3)) + '일';
   var keys = {};
   Object.keys(Store.db).forEach(function (k) { if (k.slice(5) === histKey) keys[k] = 1; });
