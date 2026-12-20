@@ -1524,7 +1524,8 @@ function wordCloud(year) {
   b.innerHTML = '<div class="vhint">세는 중…</div>';
   setTimeout(function () {
     var c = nounCounts(year);
-    var top = Object.keys(c).map(function (w) { return [w, c[w]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 60);
+    var rank150 = Object.keys(c).map(function (w) { return [w, c[w]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 150);
+    var top = rank150.slice(0, 60);
     if (!top.length) { b.innerHTML = '<div class="vhint">기록이 없어요.</div>'; return; }
     var max = top[0][1], min = top[top.length - 1][1], COL = ['#4a8aef', '#e0605a', '#c9a25a', '#7ac08a', '#b58ae0', '#ddd'];
     var shuffled = top.map(function (x, i) { return [x[0], x[1], i]; }).sort(function (a, b) { return ((a[2] * 7919) % 61) - ((b[2] * 7919) % 61); });
@@ -1533,7 +1534,7 @@ function wordCloud(year) {
       var r = max === min ? 1 : (x[1] - min) / (max - min), size = Math.round(13 + r * 27);
       h += '<span onclick="searchFor(\'/' + x[0] + '\')" style="font-size:' + size + 'px;color:' + COL[x[2] % COL.length] + ';opacity:' + (0.55 + r * 0.45).toFixed(2) + ';font-weight:' + (r > .4 ? 700 : 500) + '">' + esc(x[0]) + '</span>';
     });
-    h += '</div><div class="stitle">순위</div>' + bars(top.slice(0, 25).map(function (x) { return [x[0], x[1]]; }));
+    h += '</div><div class="stitle">순위 · 150위까지</div>' + bars(rank150.map(function (x, i) { return [(i + 1) + '. ' + x[0], x[1]]; }));
     b.innerHTML = h;
   }, 30);
   scrollToCurrentChip();
