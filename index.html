@@ -300,6 +300,40 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 .yr-banner { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(120deg, #3b2a6e, #1f4f7a); color: #fff; font-size: 15px; font-weight: 600; }
 .yr-banner span { flex: 1; } .yr-banner small { font-weight: 400; color: rgba(255,255,255,.7); font-size: 12px; }
 
+/* 지도 */
+.mapbox { height: 52vh; min-height: 300px; border-radius: 14px; overflow: hidden; margin-top: 10px; background: #1a1a1a; position: relative; }
+.mapbox.small { height: 220px; min-height: 0; }
+.dark-tiles .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
+.leaflet-container { background: #1a1a1a; font-family: inherit; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #222; color: #ddd; }
+.leaflet-popup-content { margin: 10px 12px; font-size: 13px; line-height: 1.5; }
+.leaflet-popup-content b { color: #fff; }
+.leaflet-popup-content button { margin-top: 6px; background: #2b2f3a; color: #fff; border-radius: 12px; padding: 4px 10px; font-size: 12.5px; }
+.leaflet-control-attribution { font-size: 9px; background: rgba(0,0,0,.5) !important; color: #888 !important; }
+.leaflet-control-attribution a { color: #aaa !important; }
+.marker-cluster div { background: rgba(74,138,239,.85) !important; color: #fff; font-weight: 700; }
+.marker-cluster { background: rgba(74,138,239,.3) !important; }
+.map-year { position: absolute; left: 12px; top: 10px; z-index: 500; font-size: 30px; font-weight: 800; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8); pointer-events: none; }
+.mapbar { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
+.mapbar .seg { flex: 1; margin-top: 0; }
+.playbtn { background: #1b1b1b; border: 1px solid #2a2a2a; border-radius: 10px; color: #ddd; font-size: 13px; padding: 7px 12px; white-space: nowrap; }
+.playbtn.on { background: #e0605a; border-color: #e0605a; color: #fff; }
+.tripcard { background: var(--card); border-radius: 14px; padding: 12px 14px; margin-top: 10px; }
+.tripcard:active { background: #1d1d1d; }
+.trip-t { font-size: 16px; font-weight: 700; color: #eee; }
+.trip-m { font-size: 12.5px; color: #888; margin-top: 3px; }
+.home-row { display: flex; gap: 12px; padding: 12px 4px; border-bottom: 1px solid #1e1e1e; align-items: baseline; }
+.home-row:active { background: #161616; }
+.home-y { width: 92px; flex-shrink: 0; color: #c9a25a; font-weight: 700; font-size: 14px; }
+.home-p { flex: 1; color: #ddd; font-size: 15px; }
+.home-p small { display: block; color: #777; font-size: 12px; }
+.minimap { position: relative; height: 140px; border-radius: 14px; overflow: hidden; background: #1a1a1a; margin-top: 18px; }
+.minimap .tiles { position: absolute; width: 768px; height: 768px; display: grid; grid-template-columns: repeat(3, 256px); filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6); }
+.minimap .tiles img { width: 256px; height: 256px; display: block; }
+.minimap .pin { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #e0605a; border: 2px solid #fff; box-shadow: 0 0 0 6px rgba(224,96,90,.25); }
+.minimap .cap { position: absolute; left: 10px; bottom: 8px; font-size: 12.5px; color: #fff; background: rgba(0,0,0,.55); padding: 2px 8px; border-radius: 8px; }
+.minimap .attr { position: absolute; right: 6px; bottom: 4px; font-size: 9px; color: #999; }
+
 .toast { position: fixed; left: 50%; bottom: calc(var(--safe-bot) + 84px); transform: translateX(-50%); background: #2a2a2a; color: #ddd; font-size: 13px; padding: 8px 16px; border-radius: 18px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 60; white-space: nowrap; }
 .toast.show { opacity: 1; }
 
@@ -450,7 +484,7 @@ document.write('<script src="config.js?t=' + Date.now() + '"><\/script><script s
    - 미리보기: window.PH_DEMO 에 담긴 샘플 데이터 사용
    ========================================================= */
 var Store = {
-  db: {}, photos: {}, weather: {}, holidays: {}, people: {}, peopleExtra: {}, movieExtra: null, sex: null, words: null,
+  db: {}, photos: {}, weather: {}, holidays: {}, people: {}, peopleExtra: {}, movieExtra: null, sex: null, words: null, geo: null, theatersGeo: null,
   demo: false,
   init: async function () {
     if (window.PH_DEMO) { this.demo = true; Object.assign(this, window.PH_DEMO); return; }
@@ -480,7 +514,7 @@ var Store = {
       if (res.changed) {
         Object.assign(this, res.data);
         setYearRange(); buildSelects(); select(selDate, true);
-        mRendered = false; _symCache = null;
+        mRendered = false; _symCache = null; _geoCalc = null;
         if (curTab !== 'day') showTab(curTab, true);
         toast('새 기록을 불러왔어요');
       } else if (!quiet) toast('최신 상태예요');
@@ -716,6 +750,7 @@ function render(data, instant) {
     html += '</div></div>';
   }
 
+  html += miniMapHtml(selDate);
   var draw = function () {
     el.innerHTML = html;
     document.getElementById('scroll').scrollTop = 0;
@@ -795,6 +830,7 @@ function addDrag(el, h) {
   var x0, y0, id = null, axis = null;
   el.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target.closest && e.target.closest('.leaflet-container, .nodrag')) return;   // 지도는 지도대로 움직이게
     id = e.pointerId; x0 = e.clientX; y0 = e.clientY; axis = null; _dragged = false;
   });
   el.addEventListener('pointermove', function (e) {
@@ -927,6 +963,375 @@ function initSwipe() {
 }
 
 function soon() { toast('준비 중이에요'); }
+
+/* =========================================================
+   지도 — 사진 위치(geo.json)로 본 다녀온 곳
+   PC가 만든 geo.json: cells = [칸, 시·도, 시·군·구, 동, 나라], days = {날짜: [[위도, 경도, 사진 수, 칸 번호]]}
+   ========================================================= */
+var LEAF = 'https://cdn.jsdelivr.net/npm/';
+var _maps = [];
+function loadLeaflet(cb) {
+  if (window.L && L.markerClusterGroup && L.heatLayer) { cb(); return; }
+  var css = [LEAF + 'leaflet@1.9.4/dist/leaflet.css', LEAF + 'leaflet.markercluster@1.5.3/dist/MarkerCluster.css', LEAF + 'leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css'];
+  css.forEach(function (h) { if (!document.querySelector('link[href="' + h + '"]')) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); } });
+  var js = [LEAF + 'leaflet@1.9.4/dist/leaflet.js', LEAF + 'leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js', LEAF + 'leaflet.heat@0.2.0/dist/leaflet-heat.js'];
+  (function next(i) {
+    if (i >= js.length) { cb(); return; }
+    var sc = document.createElement('script'); sc.src = js[i];
+    sc.onload = function () { next(i + 1); };
+    sc.onerror = function () { toast('지도를 불러오지 못했어요 (인터넷 연결 확인)'); };
+    document.head.appendChild(sc);
+  })(0);
+}
+function destroyMaps() { _maps.forEach(function (m) { try { m.remove(); } catch (e) {} }); _maps = []; stopPlay(); }
+function newMap(el, opt) {
+  var m = L.map(el, Object.assign({ zoomControl: false, attributionControl: true, preferCanvas: true }, opt || {}));
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(m);
+  el.classList.add('dark-tiles');
+  _maps.push(m); return m;
+}
+var YCOL = ['#4a8aef', '#e0605a', '#c9a25a', '#7ac08a', '#b58ae0', '#5ac8c8', '#e08a5a', '#c8c85a'];
+function ycol(y) { return YCOL[(+y) % YCOL.length]; }
+function geoOK() { return Store.geo && Store.geo.days && Object.keys(Store.geo.days).length; }
+function cellOf(i) { return (Store.geo.cells || [])[i] || ['', '', '', '', '']; }
+function regionName(i, level) {
+  var c = cellOf(i), sido = c[1], sgg = c[2], dong = c[3], country = c[4];
+  if (!sido && !sgg && !dong) return '(이름 확인 중)';
+  if (country && country !== '대한민국' && country !== 'South Korea') return level === 'sido' ? country : (country + ' ' + (sgg || '')).trim();
+  var shortS = sido.replace(/(특별자치도|특별자치시|특별시|광역시|도)$/, '') || sido;
+  if (level === 'sido') return sido || '(알 수 없음)';
+  if (level === 'sigungu') return (shortS + ' ' + (sgg || '')).trim();
+  return (shortS + ' ' + (sgg ? sgg + ' ' : '') + (dong || '')).trim();
+}
+function geoDays(y, m) {
+  var out = [], G = Store.geo.days;
+  Object.keys(G).sort().forEach(function (d) {
+    if (y && y !== 'all' && d.slice(0, 4) !== y) return;
+    if (m && m !== 'all' && +d.slice(5, 7) !== +m) return;
+    out.push(d);
+  });
+  return out;
+}
+function km(a, b, c, d) {   // 두 좌표 사이 거리 (km)
+  var R = 6371, t = Math.PI / 180, x = (c - a) * t, z = (d - b) * t;
+  var h = Math.sin(x / 2) * Math.sin(x / 2) + Math.cos(a * t) * Math.cos(c * t) * Math.sin(z / 2) * Math.sin(z / 2);
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/* 해마다의 생활 거점(가장 많이 찍힌 칸)과 여행 찾기 */
+var _geoCalc = null;
+function geoCalc() {
+  if (_geoCalc && _geoCalc.g === Store.geo) return _geoCalc;
+  var G = Store.geo.days, days = Object.keys(G).sort(), byY = {};
+  days.forEach(function (d) {
+    var y = d.slice(0, 4); byY[y] = byY[y] || {};
+    var seen = {};
+    G[d].forEach(function (p) { if (!seen[p[3]]) { seen[p[3]] = 1; byY[y][p[3]] = (byY[y][p[3]] || 0) + 1; } });
+  });
+  var home = {};
+  Object.keys(byY).forEach(function (y) {
+    var best = null; Object.keys(byY[y]).forEach(function (ci) { if (!best || byY[y][ci] > byY[y][best]) best = ci; });
+    var k = cellOf(+best)[0].split(','); home[y] = { ci: +best, lat: +k[0], lon: +k[1], days: byY[y][best] };
+  });
+  // 여행: 그해 거점에서 50km 넘게 떨어진 날이 이어지는 기간 (사이에 이틀까지 빈 날 허용)
+  var trips = [], cur = null;
+  days.forEach(function (d) {
+    var h = home[d.slice(0, 4)];
+    var far = h && G[d].every(function (p) { return km(p[0], p[1], h.lat, h.lon) > 50; });
+    if (!far) return;
+    if (cur && (parse(d) - parse(cur.end)) / 864e5 <= 3) { cur.end = d; cur.days.push(d); }
+    else { cur = { start: d, end: d, days: [d] }; trips.push(cur); }
+  });
+  trips.forEach(function (t) {
+    var cnt = {}, photos = 0, maxKm = 0, h = home[t.start.slice(0, 4)];
+    t.days.forEach(function (d) {
+      G[d].forEach(function (p) {
+        var n = regionName(p[3], 'sigungu'); cnt[n] = (cnt[n] || 0) + p[2];
+        maxKm = Math.max(maxKm, km(p[0], p[1], h.lat, h.lon));
+      });
+      photos += (Store.photos[d] || []).length;
+    });
+    t.name = topN(cnt, 1)[0][0]; t.places = topN(cnt, 4).map(function (x) { return x[0]; });
+    t.photos = photos; t.km = Math.round(maxKm);
+    t.len = Math.round((parse(t.end) - parse(t.start)) / 864e5) + 1;
+  });
+  var tripDay = {}; trips.forEach(function (t) { t.days.forEach(function (d) { tripDay[d] = t; }); });
+  _geoCalc = { g: Store.geo, home: home, trips: trips.reverse(), tripDay: tripDay };
+  return _geoCalc;
+}
+
+/* ── 지도 화면 ── */
+var mapY = 'all', mapM = 'all', mapMode = 'dots', mapLevel = 'sigungu', mapTab = 'regions', _mapObj = null, _mapLayer = null, _focus = null;
+function mapView(y, focusDay) {
+  if (y) mapY = y;
+  if (focusDay) _focus = focusDay;
+  moreCur = "mapView('" + mapY + "')";
+  destroyMaps();
+  var b = sub('지도', '<div id="mapChips"></div>');
+  if (!geoOK()) {
+    b.innerHTML = '<div class="vhint">아직 지도 데이터가 없어요.<br>PC 프로그램에서 「데이터 갱신」을 누르면<br>사진 위치로 지도 데이터를 만들어요.<br>(처음 한 번은 몇 분~수십 분 걸려요)</div>';
+    return;
+  }
+  b.innerHTML = '<div class="mapbar"><div class="seg" id="mapModeSeg">' +
+    '<button data-k="dots" onclick="mapSet(\'mode\',\'dots\')">점</button><button data-k="heat" onclick="mapSet(\'mode\',\'heat\')">열지도</button><button data-k="theater" onclick="mapSet(\'mode\',\'theater\')">극장</button></div>' +
+    '<button class="playbtn" id="playBtn" onclick="togglePlay()">▶ 재생</button></div>' +
+    '<div class="mapbox" id="mapBox"><div class="map-year" id="mapYear"></div></div><div id="mapList"></div>';
+  loadLeaflet(function () {
+    _mapObj = newMap(document.getElementById('mapBox'));
+    _mapObj.setView([36.4, 127.8], 7);
+    drawMapChips(); drawMap(true); drawMapList();
+    if (_focus) {
+      var pts = Store.geo.days[_focus];
+      if (pts) _mapObj.setView([pts[0][0], pts[0][1]], 14);
+      _focus = null;
+    }
+  });
+}
+function mapSet(k, v) {
+  if (k === 'y') { mapY = v; mapM = 'all'; moreCur = "mapView('" + mapY + "')"; }
+  if (k === 'm') mapM = v;
+  if (k === 'mode') mapMode = v;
+  if (k === 'level') mapLevel = v;
+  if (k === 'tab') mapTab = v;
+  stopPlay();
+  if (k !== 'level' && k !== 'tab') { drawMapChips(); drawMap(true); }
+  drawMapList();
+}
+function drawMapChips() {
+  var ys = {}; Object.keys(Store.geo.days).forEach(function (d) { ys[d.slice(0, 4)] = 1; });
+  var h = '<div class="ychips"><button class="chip' + (mapY === 'all' ? ' on' : '') + '" onclick="mapSet(\'y\',\'all\')">전체</button>';
+  Object.keys(ys).sort().reverse().forEach(function (y) { h += '<button class="chip' + (mapY === y ? ' on' : '') + '" onclick="mapSet(\'y\',\'' + y + '\')">' + y + '</button>'; });
+  h += '</div>';
+  if (mapY !== 'all' && mapMode !== 'theater') {
+    h += '<div class="ychips"><button class="chip' + (mapM === 'all' ? ' on' : '') + '" onclick="mapSet(\'m\',\'all\')">1년</button>';
+    for (var m = 1; m <= 12; m++) h += '<button class="chip' + (+mapM === m ? ' on' : '') + '" onclick="mapSet(\'m\',\'' + m + '\')">' + m + '월</button>';
+    h += '</div>';
+  }
+  var el = document.getElementById('mapChips'); if (el) el.innerHTML = h;
+  document.querySelectorAll('#mapModeSeg button').forEach(function (x) { x.classList.toggle('on', x.dataset.k === mapMode); });
+  var on = document.querySelector('#mapChips .chip.on'); if (on && mapY !== 'all') on.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+function dayPopup(d) {
+  var pts = Store.geo.days[d], t = geoCalc().tripDay[d];
+  return '<b>' + d.replace(/-/g, '. ') + ' (' + dowOf(d) + ')</b><br>' + esc(regionName(pts[0][3], 'dong')) +
+    '<br>사진 ' + (Store.photos[d] || []).length + '장' + (t ? '<br>🧳 ' + esc(t.name) + ' 여행' : '') +
+    '<br><button onclick="mapOpenDay(\'' + d + '\')">그날 보기 ›</button>';
+}
+function mapOpenDay(d) { openDay(d); }
+function drawMap(fit) {
+  if (!_mapObj) return;
+  if (_mapLayer) { _mapObj.removeLayer(_mapLayer); _mapLayer = null; }
+  document.getElementById('mapYear').textContent = '';
+  var bounds = [];
+  if (mapMode === 'theater') {
+    var T = Store.theatersGeo || {}, grp = L.featureGroup();
+    Object.keys(T).forEach(function (n) {
+      var t = T[n]; if (!t.loc) return;
+      if (mapY !== 'all' && !(t.first.slice(0, 4) <= mapY && t.last.slice(0, 4) >= mapY)) return;
+      var r = Math.min(22, 5 + Math.sqrt(t.count) * 1.6);
+      L.circleMarker(t.loc, { radius: r, color: '#c9a25a', weight: 1, fillColor: '#c9a25a', fillOpacity: .55 })
+        .bindPopup('<b>' + esc(n) + '</b><br>' + t.count + '번 · ' + t.first.slice(0, 4) + '~' + t.last.slice(0, 4)).addTo(grp);
+      bounds.push(t.loc);
+    });
+    _mapLayer = grp.addTo(_mapObj);
+  } else {
+    var ds = geoDays(mapY, mapM), pts = [];
+    ds.forEach(function (d) { Store.geo.days[d].forEach(function (p) { pts.push([p[0], p[1], p[2], d]); }); });
+    if (mapMode === 'heat') {
+      _mapLayer = L.heatLayer(pts.map(function (p) { return [p[0], p[1], Math.min(1, .3 + p[2] / 8)]; }), { radius: 18, blur: 16, maxZoom: 13 }).addTo(_mapObj);
+    } else {
+      var cl = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 45, spiderfyOnMaxZoom: true });
+      pts.forEach(function (p) {
+        L.circleMarker([p[0], p[1]], { radius: 6, color: '#fff', weight: 1, fillColor: ycol(p[3].slice(0, 4)), fillOpacity: .9 })
+          .bindPopup(function () { return dayPopup(p[3]); }).addTo(cl);
+      });
+      _mapLayer = cl.addTo(_mapObj);
+    }
+    bounds = pts.map(function (p) { return [p[0], p[1]]; });
+  }
+  if (fit && bounds.length) {
+    // 대부분이 한국이면 한국 위주로 맞춤 (해외 한두 곳 때문에 지도가 너무 작아지지 않게)
+    var kr = bounds.filter(function (b) { return b[0] > 33 && b[0] < 39 && b[1] > 124 && b[1] < 131; });
+    var use = kr.length > bounds.length * .8 ? kr : bounds;
+    _mapObj.fitBounds(L.latLngBounds(use), { padding: [20, 20], maxZoom: 13 });
+  }
+}
+
+/* 재생: 해마다 점이 차례로 찍힘 */
+var _play = null;
+function togglePlay() { if (_play) stopPlay(); else startPlay(); }
+function stopPlay() {
+  if (_play) { clearInterval(_play.t); _play = null; }
+  var b = document.getElementById('playBtn'); if (b) { b.classList.remove('on'); b.textContent = '▶ 재생'; }
+}
+function startPlay() {
+  if (!_mapObj) return;
+  if (mapMode === 'theater') mapSet('mode', 'dots');
+  var years = Object.keys(Store.geo.days).map(function (d) { return d.slice(0, 4); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort();
+  if (_mapLayer) { _mapObj.removeLayer(_mapLayer); _mapLayer = null; }
+  var grp = L.layerGroup().addTo(_mapObj), prev = [], i = 0;
+  _mapLayer = grp;
+  var b = document.getElementById('playBtn'); b.classList.add('on'); b.textContent = '■ 멈춤';
+  var step = function () {
+    if (i >= years.length) { stopPlay(); document.getElementById('mapYear').textContent = years[0] + '–' + years[years.length - 1]; return; }
+    var y = years[i++];
+    prev.forEach(function (m) { m.setStyle({ fillOpacity: .18, opacity: .15, radius: 3 }); });
+    document.getElementById('mapYear').textContent = y;
+    geoDays(y).forEach(function (d) {
+      Store.geo.days[d].forEach(function (p) {
+        prev.push(L.circleMarker([p[0], p[1]], { radius: 6, color: '#fff', weight: 1, fillColor: ycol(y), fillOpacity: .95 }).addTo(grp));
+      });
+    });
+  };
+  _play = { t: setInterval(step, 1300) };
+  step();
+}
+
+/* 지도 아래 목록: 지역 순위 / 여행 / 거점 (극장 모드면 극장 목록) */
+function drawMapList() {
+  var el = document.getElementById('mapList'); if (!el) return;
+  var h = '';
+  if (mapMode === 'theater') {
+    var T = Store.theatersGeo || {}, rows = [], miss = [];
+    Object.keys(T).forEach(function (n) {
+      var t = T[n];
+      if (mapY !== 'all' && !(t.first.slice(0, 4) <= mapY && t.last.slice(0, 4) >= mapY)) return;
+      (t.loc ? rows : miss).push([n, t.count]);
+    });
+    rows.sort(function (a, b) { return b[1] - a[1]; });
+    h += '<div class="stitle">극장 · 관람 횟수</div>' + (rows.length ? bars(rows.slice(0, 40), { color: '#c9a25a', unit: '' }) : '<div class="vhint">위치를 찾은 극장이 없어요.</div>');
+    if (miss.length) h += '<div class="stitle">위치를 못 찾은 극장 ' + miss.length + '곳</div><div class="vhint" style="padding:10px;text-align:left">' +
+      miss.sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return esc(x[0]) + ' (' + x[1] + ')'; }).join(', ') +
+      '<br><br>PC 프로그램의 <b>📍 극장 위치</b> 화면에서 옛 주소를 넣으면 지도에 나와요.</div>';
+    el.innerHTML = h; return;
+  }
+  h += '<div class="seg" style="margin-top:14px">' + [['regions', '지역 순위'], ['trips', '여행'], ['home', '거점 변화']].map(function (x) {
+    return '<button class="' + (mapTab === x[0] ? 'on' : '') + '" onclick="mapSet(\'tab\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
+  if (mapTab === 'regions') {
+    h += '<div class="seg" style="margin-top:8px">' + [['sido', '시·도'], ['sigungu', '시·군·구'], ['dong', '동']].map(function (x) {
+      return '<button class="' + (mapLevel === x[0] ? 'on' : '') + '" onclick="mapSet(\'level\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
+    var cnt = {};
+    geoDays(mapY, mapM).forEach(function (d) {
+      var seen = {};
+      Store.geo.days[d].forEach(function (p) { var n = regionName(p[3], mapLevel); if (!seen[n]) { seen[n] = 1; cnt[n] = (cnt[n] || 0) + 1; } });
+    });
+    var rows2 = topN(cnt, 50);
+    h += '<div class="stitle">' + (mapY === 'all' ? '전체' : mapY + '년' + (mapM !== 'all' ? ' ' + mapM + '월' : '')) + ' · 머문 날 수 · 누르면 지역 카드</div>' +
+      (rows2.length ? bars(rows2.map(function (x) { return [x[0], x[1], "navPush(); regionCard('" + mapLevel + "', '" + x[0].replace(/'/g, "\\'") + "')"]; }), { unit: '일' }) : '<div class="vhint">이 기간에는 위치가 있는 사진이 없어요.</div>');
+  } else if (mapTab === 'trips') {
+    var C = geoCalc(), list = C.trips.filter(function (t) { return mapY === 'all' || t.start.slice(0, 4) === mapY || t.end.slice(0, 4) === mapY; });
+    h += '<div class="stitle">' + list.length + '번의 여행 · 평소 생활권에서 50km 넘게 떨어진 날들</div>';
+    list.forEach(function (t) {
+      var i = C.trips.indexOf(t);
+      h += '<div class="tripcard" onclick="navPush(); tripCard(' + i + ')"><div class="trip-t">🧳 ' + esc(t.name) + '</div><div class="trip-m">' +
+        t.start.replace(/-/g, '.') + (t.end !== t.start ? ' – ' + t.end.slice(5).replace('-', '.') : '') + ' · ' + t.len + '일 · 사진 ' + t.photos + '장 · 약 ' + t.km + 'km</div></div>';
+    });
+    if (!list.length) h += '<div class="vhint">찾은 여행이 없어요.</div>';
+  } else {
+    h += homeTimeline();
+  }
+  el.innerHTML = h;
+}
+// 거점 변화: 해마다 여행 날을 빼고 가장 많이 머문 동
+function homeByYearDong() {
+  var C = geoCalc(), G = Store.geo.days, byY = {};
+  Object.keys(G).forEach(function (d) {
+    if (C.tripDay[d]) return;
+    var y = d.slice(0, 4), seen = {}; byY[y] = byY[y] || {};
+    G[d].forEach(function (p) { var n = regionName(p[3], 'dong'); if (!seen[n]) { seen[n] = 1; byY[y][n] = (byY[y][n] || 0) + 1; } });
+  });
+  var out = {}; Object.keys(byY).forEach(function (y) { var t = topN(byY[y], 1)[0]; if (t) out[y] = t; });
+  return out;
+}
+function homeTimeline() {
+  var H = homeByYearDong(), ys = Object.keys(H).sort(), groups = [];
+  ys.forEach(function (y) {
+    var g = groups[groups.length - 1];
+    if (g && g.name === H[y][0]) { g.to = y; g.days += H[y][1]; }
+    else groups.push({ name: H[y][0], from: y, to: y, days: H[y][1] });
+  });
+  var h = '<div class="stitle">해마다 가장 많이 머문 동 (여행 제외)</div>';
+  groups.reverse().forEach(function (g) {
+    h += '<div class="home-row" onclick="navPush(); regionCard(\'dong\', \'' + g.name.replace(/'/g, "\\'") + '\')"><span class="home-y">' + g.from + (g.to !== g.from ? '–' + g.to : '') + '</span>' +
+      '<span class="home-p">' + esc(g.name) + '<small>' + g.days + '일</small></span><span class="chev" style="color:#444">›</span></div>';
+  });
+  return h;
+}
+
+/* ── 지역 카드 ── */
+function regionCard(level, name) {
+  moreCur = "regionCard('" + level + "', '" + name.replace(/'/g, "\\'") + "')";
+  destroyMaps();
+  var b = sub(name), G = Store.geo.days, ds = [], pts = [];
+  Object.keys(G).sort().forEach(function (d) {
+    var hit = G[d].filter(function (p) { return regionName(p[3], level) === name; });
+    if (hit.length) { ds.push(d); hit.forEach(function (p) { pts.push([p[0], p[1]]); }); }
+  });
+  if (!ds.length) { b.innerHTML = '<div class="vhint">기록이 없어요.</div>'; return; }
+  var byY = {}; ds.forEach(function (d) { var y = d.slice(0, 4); byY[y] = (byY[y] || 0) + 1; });
+  var h = '<div class="big" style="margin-top:12px"><div><b>' + ds.length + '</b><span>머문 날</span></div><div><b>' + Object.keys(byY).length + '</b><span>해</span></div></div>' +
+    '<div class="sc-sub" style="color:#888;margin-top:10px;font-size:13px">처음 ' + ds[0].replace(/-/g, '.') + ' · 마지막 ' + ds[ds.length - 1].replace(/-/g, '.') + '</div>' +
+    '<div class="mapbox small" id="regionMap"></div>' +
+    '<div class="stitle">연도별</div>' + bars(Object.keys(byY).sort().reverse().map(function (y) { return [y, byY[y]]; }), { narrow: true, unit: '일' }) +
+    '<div class="stitle">그곳에서의 날들</div>';
+  ds.slice().reverse().slice(0, 200).forEach(function (d) {
+    var line = firstLine(d);
+    h += '<div class="sres" onclick="openDay(\'' + d + '\')"><div class="sres-top"><span class="sres-date">' + d.replace(/-/g, '. ') + ' (' + dowOf(d) + ')</span><span class="h-ago">사진 ' + (Store.photos[d] || []).length + '장</span></div>' +
+      (line ? '<div class="sres-snip">' + esc(line) + '</div>' : '') + '</div>';
+  });
+  b.innerHTML = h;
+  loadLeaflet(function () {
+    var m = newMap(document.getElementById('regionMap'));
+    pts.forEach(function (p) { L.circleMarker(p, { radius: 5, color: '#fff', weight: 1, fillColor: '#4a8aef', fillOpacity: .85 }).addTo(m); });
+    m.fitBounds(L.latLngBounds(pts), { padding: [20, 20], maxZoom: 15 });
+  });
+}
+
+/* ── 여행 카드 ── */
+function tripCard(i) {
+  moreCur = 'tripCard(' + i + ')';
+  destroyMaps();
+  var t = geoCalc().trips[i];
+  if (!t) { moreMenu(); return; }
+  var b = sub('🧳 ' + esc(t.name)), G = Store.geo.days, pts = [];
+  t.days.forEach(function (d) { G[d].forEach(function (p) { pts.push([p[0], p[1], d]); }); });
+  var h = '<div class="sc-sub" style="color:#aaa;margin-top:8px">' + t.start.replace(/-/g, '.') + (t.end !== t.start ? ' – ' + t.end.replace(/-/g, '.') : '') + ' · ' + t.len + '일 · 사진 ' + t.photos + '장</div>' +
+    '<div class="sc-sub" style="color:#777;font-size:13px">' + t.places.map(esc).join(' · ') + '</div>' +
+    '<div class="mapbox small" id="tripMap"></div><div class="stitle">날마다</div>';
+  var all = []; for (var d = parse(t.start); d <= parse(t.end); d.setDate(d.getDate() + 1)) all.push(key(new Date(d)));
+  all.forEach(function (dk) {
+    var ps = Store.photos[dk] || [], line = firstLine(dk);
+    h += '<div class="hcard" onclick="openDay(\'' + dk + '\')"><div class="h-top"><span class="h-year" style="font-size:15px">' + dk.slice(5).replace('-', '월 ') + '일 (' + dowOf(dk) + ')</span>' +
+      '<span class="h-ago">' + (G[dk] ? esc(regionName(G[dk][0][3], 'dong')) : '') + '</span></div>' +
+      (line ? '<div class="h-diary">' + esc(line) + '</div>' : '') +
+      (ps.length ? '<div class="h-photos">' + ps.slice(0, 4).map(function (p, k) { return '<div class="ph" data-p="' + encodeURIComponent(p) + '" onclick="event.stopPropagation(); openViewer(' + k + ', Store.photos[\'' + dk + '\'])">' + photoInner(p) + '</div>'; }).join('') + '</div>' : '') + '</div>';
+  });
+  b.innerHTML = h;
+  loadThumbs(b);
+  loadLeaflet(function () {
+    var m = newMap(document.getElementById('tripMap'));
+    var line = pts.map(function (p) { return [p[0], p[1]]; });
+    L.polyline(line, { color: '#e0605a', weight: 2, opacity: .6 }).addTo(m);
+    pts.forEach(function (p) { L.circleMarker([p[0], p[1]], { radius: 5, color: '#fff', weight: 1, fillColor: '#e0605a', fillOpacity: .9 }).bindPopup(function () { return dayPopup(p[2]); }).addTo(m); });
+    m.fitBounds(L.latLngBounds(line), { padding: [20, 20], maxZoom: 14 });
+  });
+}
+
+/* ── 하루 탭: 그날 위치 한 칸 (지도 타일 9장을 이어 붙임 — 가벼움) ── */
+function miniMapHtml(dk) {
+  if (!geoOK() || !Store.geo.days[dk]) return '';
+  var p = Store.geo.days[dk][0], z = 14, n = Math.pow(2, z);
+  var xt = (p[1] + 180) / 360 * n, lr = p[0] * Math.PI / 180;
+  var yt = (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n;
+  var tx = Math.floor(xt), ty = Math.floor(yt), fx = (xt - tx) * 256, fy = (yt - ty) * 256;
+  var imgs = '';
+  for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) imgs += '<img loading="lazy" alt="" src="https://tile.openstreetmap.org/' + z + '/' + (tx + i) + '/' + (ty + j) + '.png">';
+  var more = Store.geo.days[dk].length > 1 ? ' 외 ' + (Store.geo.days[dk].length - 1) + '곳' : '';
+  return '<div class="minimap nodrag" onclick="navPush(); showTab(\'more\', true); mapView(\'' + dk.slice(0, 4) + '\', \'' + dk + '\')">' +
+    '<div class="tiles" style="left:calc(50% - ' + (256 + fx) + 'px);top:calc(50% - ' + (256 + fy) + 'px)">' + imgs + '</div>' +
+    '<div class="pin"></div><div class="cap">📍 ' + esc(regionName(p[3], 'dong')) + more + '</div><div class="attr">© OpenStreetMap</div></div>';
+}
+
 
 /* =========================================================
    연간 결산 — 한 해를 스토리 카드로
@@ -1130,6 +1535,33 @@ function openStory(Y, startIdx) {
       if (r.rising.length) h5 += '<div class="sc-mlabel">작년보다 확 늘어난 단어</div>' + lst(r.rising.map(function (x) { return [x[0] + '  ' + x[3] + '→' + x[2], '']; }), '');
       c.push(h5);
     }
+    // 올해의 지도
+    if (geoOK()) {
+      var GD = Store.geo.days, C = geoCalc(), seenBefore = {}, dongY = {}, far = null;
+      Object.keys(GD).sort().forEach(function (d) {
+        var y = d.slice(0, 4);
+        GD[d].forEach(function (p) {
+          var n = regionName(p[3], 'dong');
+          if (y < Y) seenBefore[n] = 1;
+          else if (y === Y) {
+            dongY[n] = (dongY[n] || 0) + 1;
+            var h = C.home[Y]; if (h) { var k2 = km(p[0], p[1], h.lat, h.lon); if (!far || k2 > far.km) far = { km: k2, n: regionName(p[3], 'sigungu'), d: d }; }
+          }
+        });
+      });
+      var dongs = Object.keys(dongY), newD = dongs.filter(function (n) { return !seenBefore[n]; });
+      var tripsY = C.trips.filter(function (t) { return t.start.slice(0, 4) === Y; });
+      if (dongs.length) {
+        var hm = '<div class="sc-kicker">MAP</div><div class="sc-title">올해의 지도</div><div class="sc-grid">' +
+          '<div class="sc-box"><b>' + dongs.length + '곳</b><span>사진을 찍은 동네</span></div>' +
+          '<div class="sc-box"><b>' + newD.length + '곳</b><span>처음 가 본 동네</span></div>' +
+          '<div class="sc-box"><b>' + tripsY.length + '번</b><span>여행</span></div>' +
+          (far ? '<div class="sc-box"><b style="font-size:18px">' + esc(far.n) + '</b><span>가장 멀리 · 약 ' + Math.round(far.km) + 'km</span></div>' : '') + '</div>';
+        if (tripsY.length) hm += '<div class="sc-mlabel">올해의 여행</div>' + lst(tripsY.slice(0, 4).reverse().map(function (t) { return [t.name + '  ' + t.start.slice(5).replace('-', '/') + (t.len > 1 ? ' · ' + t.len + '일' : ''), '']; }), '');
+        hm += '<button class="sc-go" onclick="event.stopPropagation(); navPush(); closeStory(); showTab(\'more\', true); mapView(\'' + Y + '\')">지도에서 보기 ›</button>';
+        c.push(hm);
+      }
+    }
     // 9 월별 리듬
     var bars3 = function (o, label) {
       var mx = Math.max.apply(null, [1].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { return o[m] || 0; })));
@@ -1236,10 +1668,12 @@ var SYMS = [
 ];
 function moreMenu() {
   moreTouched = false; moreCur = 'moreMenu()';
+  destroyMaps();
   document.getElementById('moreHead').innerHTML = '<button class="gback" onclick="navBack()">‹ 뒤로</button><div class="vtitle">더보기</div>';
   updateBack();
   var items = [
     ['🎁', '연간 결산', '한 해를 카드로 돌아보기', 'yearPicker()'],
+    ['🗺️', '지도', '사진으로 본 다녀온 곳 · 여행 · 극장', 'mapView()'],
     ['📊', '기호 통계', '음주·영화·공연 등 연도별 횟수와 추이', 'symStats()'],
     ['🎟️', '극장 관람 통계', '연도·요일·월별, 극장·동행', 'movieStats()'],
     ['🎮', '게임 기록', '일지에 적은 게임 플레이 횟수', 'gameStats()'],
@@ -1264,6 +1698,7 @@ function moreMenu() {
 // 하위 화면 열기
 function sub(title, extraHead) {
   moreTouched = true;
+  if (typeof destroyMaps === 'function' && !/^mapView|^regionCard|^tripCard/.test(moreCur || '')) destroyMaps();
   document.getElementById('moreHead').innerHTML =
     '<button class="back" onclick="if (navStack.length) navBack(); else moreMenu();">‹ 뒤로</button><div class="vtitle">' + title + '</div>' + (extraHead || '');
   var b = document.getElementById('moreBody'); b.scrollTop = 0; return b;
