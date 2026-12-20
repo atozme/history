@@ -143,7 +143,7 @@ button { font-family: inherit; color: inherit; background: none; border: none; c
 .vhead { flex-shrink: 0; background: rgba(10,10,10,.95); border-bottom: 1px solid var(--line); padding: calc(var(--safe-top) + 10px) 14px 10px; }
 .vtitle { font-size: 22px; font-weight: 700; color: #eee; display: flex; align-items: baseline; justify-content: space-between; }
 .vtitle small { font-size: 13px; color: var(--dim); font-weight: 400; }
-.vbody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 14px calc(var(--safe-bot) + 84px); }
+.vbody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 6px 14px calc(var(--safe-bot) + 84px); }
 .vhint { color: #555; font-size: 13px; text-align: center; padding: 40px 10px; line-height: 1.8; }
 .daynav { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .daynav .lbl { font-size: 17px; font-weight: 600; color: #ccc; }
@@ -194,6 +194,13 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 .mmeta { font-size: 12.5px; color: #777; margin: 2px 0 0 42px; }
 .mkind { font-size: 10.5px; border-radius: 6px; padding: 0 5px; margin-right: 5px; vertical-align: 2px; font-weight: 600; }
 .mkind.t { color: #c9a25a; border: 1px solid #5a4a20; } .mkind.o { color: #4a8aef; border: 1px solid #1f3a66; }
+.mrow.open .mrev { -webkit-line-clamp: unset; display: block; white-space: pre-wrap; color: #c8c8c8; font-size: 14.5px; line-height: 1.7; }
+.mrow .mgo { display: none; margin: 10px 0 2px 42px; font-size: 13px; color: var(--blue); }
+.mrow.open .mgo { display: inline-block; }
+.mrow.open { background: #151515; }
+.lbl-date { position: relative; }
+.lbl-date input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; -webkit-appearance: none; }
+.lbl-date .caret { font-size: 10px; }
 .mrev { font-size: 13.5px; color: #a0a0a0; margin: 4px 0 0 42px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; }
 
 /* 더보기 */
@@ -204,7 +211,15 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 .menu .mi { width: 26px; text-align: center; font-size: 19px; }
 .menu .mt { flex: 1; } .menu .ms { font-size: 12.5px; color: #666; }
 .menu .chev { color: #444; font-size: 18px; }
-.back { font-size: 16px; color: var(--blue); padding: 2px 0 6px; }
+.back, .gback { font-size: 16px; color: var(--blue); padding: 2px 0 6px; }
+.gback { display: none; }
+.gback.on { display: inline-block; }
+.top .gback { padding: 0 10px 0 0; font-size: 15px; }
+.top-row1 > span { display: flex; align-items: center; gap: 6px; white-space: nowrap; min-width: 0; }
+.top-row1 > span:first-child { overflow: hidden; flex: 1; }
+.top-row1 .app-title { overflow: hidden; text-overflow: ellipsis; }
+.top .gback.on + .app-title { display: none; }
+.pill { white-space: nowrap; }
 .ychips { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .ychips::-webkit-scrollbar { display: none; }
 .ychips .chip { flex-shrink: 0; }
@@ -265,8 +280,9 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 
 <header class="top" id="top">
   <div class="top-row1">
-    <span class="app-title">PERSONAL HISTORY</span>
+    <span><button class="gback" onclick="navBack()">‹ 뒤로</button><span class="app-title">PERSONAL HISTORY</span></span>
     <span><button class="pill warn" id="reloginBtn" onclick="PH_ONEDRIVE.login()">다시 로그인</button>
+    <button class="pill" onclick="openHistoryFromDay()">🕰️ 이 날의 히스토리</button>
     <button class="pill" onclick="goToday()">오늘</button></span>
   </div>
   <div class="date-row">
@@ -294,10 +310,12 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 <!-- 히스토리: 같은 날짜의 지난 해들 -->
 <section class="view" id="view-history">
   <div class="vhead">
+    <button class="gback" onclick="navBack()">‹ 뒤로</button>
     <div class="vtitle">히스토리 <small id="histCount"></small></div>
     <div class="daynav">
       <button class="nav-arrow" onclick="histStep(-1)">‹</button>
-      <span class="lbl" id="histLabel"></span>
+      <label class="lbl lbl-date"><span id="histLabel"></span><span class="caret"> ▼</span>
+        <input type="date" id="histPicker" onchange="pickHistDate(this.value)"></label>
       <button class="nav-arrow" onclick="histStep(1)">›</button>
     </div>
   </div>
@@ -307,11 +325,13 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 <!-- 검색 -->
 <section class="view" id="view-search">
   <div class="vhead">
+    <button class="gback" onclick="navBack()">‹ 뒤로</button>
     <div class="vtitle">검색 <small id="searchCount"></small></div>
     <div class="sbox">
       <input class="sinput" id="searchInput" type="search" placeholder="검색어" autocomplete="off" oninput="searchSoon()">
       <button class="sbtn" id="sortBtn" onclick="toggleSort()">최신순</button>
     </div>
+    <div class="ychips" id="searchYears"></div>
     <div class="chips" id="searchChips">
       <button class="chip on" data-k="diary" onclick="toggleChip(this)">일지</button>
       <button class="chip on" data-k="meals" onclick="toggleChip(this)">식단</button>
@@ -324,6 +344,7 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 <!-- 영화 -->
 <section class="view" id="view-movies">
   <div class="vhead">
+    <button class="gback" onclick="navBack()">‹ 뒤로</button>
     <div class="vtitle">영화 <small id="movieCount"></small></div>
     <div class="seg" id="movieSeg">
       <button class="on" data-k="theater" onclick="movieKind('theater')">극장</button>
@@ -402,7 +423,8 @@ var Store = {
       if (res.changed) {
         Object.assign(this, res.data);
         setYearRange(); buildSelects(); select(selDate, true);
-        if (curTab !== 'day') showTab(curTab);
+        mRendered = false; _symCache = null;
+        if (curTab !== 'day') showTab(curTab, true);
         toast('새 기록을 불러왔어요');
       } else if (!quiet) toast('최신 상태예요');
     } catch (e) {
@@ -560,7 +582,7 @@ function drawCal() {
   }
   g.innerHTML = h;
 }
-function pick(dk) { select(dk); closeCal(); }
+function pick(dk) { if (dk !== selDate) navPush(); select(dk); closeCal(); }
 
 /* ── 본문 그리기 ── */
 function render(data, instant) {
@@ -772,6 +794,31 @@ function initSwipe() {
     cancel: function () { slideSet(grid, 0, 0, 1, true); }
   });
 
+  // 히스토리: 좌우로 전날·다음날
+  var hb = document.getElementById('histBody');
+  addDrag(hb, {
+    move: function (dx) { slideSet(hb, dx * .35, 0, 1 - Math.min(.5, Math.abs(dx) / 600)); },
+    side: function (dir) {
+      slideSet(hb, -dir * 60, 0, 0, true);
+      setTimeout(function () { histStep(dir); slideSet(hb, dir * 60, 0, 0); requestAnimationFrame(function () { slideSet(hb, 0, 0, 1, true); }); }, 160);
+    },
+    cancel: function () { slideSet(hb, 0, 0, 1, true); }
+  });
+
+  // 더보기: 오른쪽으로 밀면 이전 화면
+  var mb = document.getElementById('moreBody');
+  addDrag(mb, {
+    move: function (dx) { if (dx > 0 && document.querySelector('#moreHead .back')) slideSet(mb, dx * .5, 0, 1 - Math.min(.5, dx / 500)); },
+    side: function (dir) {
+      var back = document.querySelector('#moreHead .back');
+      if (dir === -1 && back) {
+        slideSet(mb, window.innerWidth * .4, 0, 0, true);
+        setTimeout(function () { back.click(); slideSet(mb, 0, 0, 1); }, 160);
+      } else slideSet(mb, 0, 0, 1, true);
+    },
+    cancel: function () { slideSet(mb, 0, 0, 1, true); }
+  });
+
   // 사진 뷰어
   var vimg = document.getElementById('viewerImg'), viewer = document.getElementById('viewer');
   addDrag(viewer, {
@@ -820,8 +867,9 @@ var SYMS = [
   ['drama', 'Ⓓ', '드라마'], ['docu', 'Ⓠ', '다큐'], ['play', 'Ⓣ', '연극'], ['concert', 'Ⓒ', '콘서트'], ['exhibit', 'Ⓖ', '전시']
 ];
 function moreMenu() {
-  moreTouched = false;
-  document.getElementById('moreHead').innerHTML = '<div class="vtitle">더보기</div>';
+  moreTouched = false; moreCur = 'moreMenu()';
+  document.getElementById('moreHead').innerHTML = '<button class="gback" onclick="navBack()">‹ 뒤로</button><div class="vtitle">더보기</div>';
+  updateBack();
   var items = [
     ['📊', '기호 통계', '음주·영화·공연 등 연도별 횟수와 추이', 'symStats()'],
     ['🎟️', '극장 관람 통계', '연도·요일·월별, 극장·동행', 'movieStats()'],
@@ -832,7 +880,7 @@ function moreMenu() {
   ];
   var h = '<div class="menu">';
   items.forEach(function (it) {
-    h += '<button onclick="' + it[3] + '"><span class="mi">' + it[0] + '</span><span class="mt">' + it[1] +
+    h += '<button onclick="navPush(); ' + it[3] + '"><span class="mi">' + it[0] + '</span><span class="mt">' + it[1] +
       (it[2] ? '<br><span class="ms">' + it[2] + '</span>' : '') + '</span><span class="chev">›</span></button>';
   });
   h += '</div><div class="menu" style="margin-top:22px"><button onclick="Store.refresh(false)"><span class="mi">🔄</span><span class="mt">새 기록 확인</span></button>' +
@@ -844,7 +892,7 @@ function moreMenu() {
 function sub(title, extraHead) {
   moreTouched = true;
   document.getElementById('moreHead').innerHTML =
-    '<button class="back" onclick="moreMenu()">‹ 더보기</button><div class="vtitle">' + title + '</div>' + (extraHead || '');
+    '<button class="back" onclick="if (navStack.length) navBack(); else moreMenu();">‹ 뒤로</button><div class="vtitle">' + title + '</div>' + (extraHead || '');
   var b = document.getElementById('moreBody'); b.scrollTop = 0; return b;
 }
 function yearsList() { var y = {}; Object.keys(Store.db).forEach(function (k) { y[k.slice(0, 4)] = 1; }); return Object.keys(y).sort().reverse(); }
@@ -906,23 +954,23 @@ function symByYear() {   // {year: {drink: n, ...}}
 
 /* ── 기호 통계 ── */
 function symStats(year) {
+  moreCur = "symStats('" + (year || 'all') + "')";
   year = year || 'all';
   var b = sub('기호 통계', yearChips(year, 'symStats')), by = symByYear(), c = {};
   Object.keys(by).forEach(function (y) { if (year === 'all' || y === year) SYMS.forEach(function (s) { c[s[0]] = (c[s[0]] || 0) + (by[y][s[0]] || 0); }); });
   var h = '<div class="stitle">' + (year === 'all' ? '전체 기간' : year + '년') + ' · 눌러서 연도별 추이 보기</div>';
   SYMS.forEach(function (s) {
     var red = /[\u24D0-\u24E9]/.test(s[1]) || /^[A-Z]+$/.test(s[1]);
-    h += '<div class="srow" onclick="symTrend(\'' + s[0] + '\')"><span class="sym ' + (red ? 'sym-red' : 'sym-blue') + '">' + s[1] + '</span>' +
+    h += '<div class="srow" onclick="navPush(); symTrend(\'' + s[0] + '\')"><span class="sym ' + (red ? 'sym-red' : 'sym-blue') + '">' + s[1] + '</span>' +
       '<span class="lbl">' + s[2] + '</span><span class="val">' + (c[s[0]] || 0) + '<small>회</small></span><span class="chev" style="color:#444">›</span></div>';
   });
   b.innerHTML = h; scrollToCurrentChip();
 }
 function symTrend(k) {
+  moreCur = "symTrend('" + k + "')";
   var s = SYMS.filter(function (x) { return x[0] === k; })[0], by = symByYear();
   var b = sub(s[1] + ' ' + s[2] + ' 추이'), rows = [], tot = 0, y0 = 2001, y1 = new Date().getFullYear();
   for (var y = y1; y >= y0; y--) { var n = (by[y] || {})[k] || 0; tot += n; rows.push([String(y), n]); }
-  document.querySelector('#moreHead .back').setAttribute('onclick', 'symStats()');
-  document.querySelector('#moreHead .back').textContent = '‹ 기호 통계';
   b.innerHTML = '<div class="big" style="margin-top:12px"><div><b>' + tot + '</b><span>전체</span></div><div><b>' +
     (rows.filter(function (r) { return r[1]; }).length ? (tot / rows.filter(function (r) { return r[1]; }).length).toFixed(1) : 0) +
     '</b><span>기록 있는 해 평균</span></div></div><div class="stitle">연도별</div>' + bars(rows, { narrow: true, unit: '' });
@@ -930,6 +978,7 @@ function symTrend(k) {
 
 /* ── 극장 관람 통계 ── */
 function movieStats() {
+  moreCur = 'movieStats()';
   var b = sub('극장 관람 통계'), DW = ['월', '화', '수', '목', '금', '토', '일'];
   var dow = {}, mon = {}, th = {}, cp = {}, total = 0;
   Object.keys(Store.db).forEach(function (dk) {
@@ -994,6 +1043,7 @@ function table(rows, cols, val, colName) {
 
 /* ── 게임 기록 ── 일지의 "게임(이름, 이름)" */
 function gameStats(year) {
+  moreCur = "gameStats('" + (year || 'all') + "')";
   year = year || 'all';
   var cnt = {}, ys = {}, total = 0, re = /게임\(([^)]+)\)/g;
   Object.keys(Store.db).forEach(function (dk) {
@@ -1018,6 +1068,7 @@ function searchFor(q) {
 
 /* ── 인물 ── people.json: {이름: [부르는 이름들]} */
 function peopleList() {
+  moreCur = 'peopleList()';
   var b = sub('인물'), P = Store.people || {};
   var hid = {}; ((Store.peopleExtra || {}).hidden || []).forEach(function (n) { hid[n] = 1; });
   var names = Object.keys(P).filter(function (n) { return !hid[n]; });   // PC에서 숨긴 인물은 빼고
@@ -1034,7 +1085,7 @@ function peopleList() {
     var h = '<div class="stitle">' + list.length + '명 · 일지에 나온 날 수</div>';
     list.forEach(function (x, i) {
       var al = (P[x[0]] || []).filter(function (a) { return a !== x[0]; });
-      h += '<div class="srow" onclick="personView(\'' + x[0].replace(/'/g, "\\'") + '\')"><span class="rank">' + (i + 1) + '</span>' +
+      h += '<div class="srow" onclick="navPush(); personView(\'' + x[0].replace(/'/g, "\\'") + '\')"><span class="rank">' + (i + 1) + '</span>' +
         '<span class="lbl">' + esc(x[0]) + (al.length ? ' <span style="color:#666;font-size:12.5px">' + esc(al.join(', ')) + '</span>' : '') + '</span>' +
         '<span class="val">' + x[1] + '<small>일</small></span></div>';
     });
@@ -1042,8 +1093,8 @@ function peopleList() {
   }, 30);
 }
 function personView(name) {
+  moreCur = "personView('" + String(name).replace(/'/g, "\\'") + "')";
   var b = sub(name), al = (Store.people[name] || [name]).filter(Boolean), res = [];
-  var back = document.querySelector('#moreHead .back'); back.setAttribute('onclick', 'peopleList()'); back.textContent = '‹ 인물';
   Object.keys(Store.db).forEach(function (dk) {
     var body = splitDiary(Store.db[dk].diary).body; if (!body) return;
     var hit = al.filter(function (a) { return body.indexOf(a) >= 0; });
@@ -1066,6 +1117,7 @@ function personView(name) {
 /* ── 워드클라우드 ── */
 var STOPW = null;
 function wordCloud(year) {
+  moreCur = "wordCloud('" + (year || 'all') + "')";
   year = year || 'all';
   if (!STOPW) {
     STOPW = {};
@@ -1099,6 +1151,7 @@ function wordCloud(year) {
 
 /* ── 섹스 통계 ── PC에서 원드라이브로 내보낸 sex_stats.json을 그대로 보여 줌 */
 function sexStats() {
+  moreCur = 'sexStats()';
   var b = sub('섹스 통계'), S = Store.sex;
   if (!S || !S.people) { b.innerHTML = '<div class="vhint">아직 데이터가 없어요.<br>PC 프로그램에서 「데이터 갱신」을 누르면 표시돼요.</div>'; return; }
   var h = '<div class="big" style="margin-top:12px"><div><b>' + S.total + '</b><span>전체 횟수</span></div><div><b>' + S.people.length + '</b><span>명</span></div></div>';
@@ -1114,18 +1167,44 @@ function sexStats() {
    탭 전환
    ========================================================= */
 var curTab = 'day';
-function showTab(v) {
+/* ── 뒤로 가기: 화면을 옮길 때마다 직전 화면을 기억 ── */
+var navStack = [], moreCur = 'moreMenu()', mRendered = false;
+function viewScrollEl(t) {
+  return document.getElementById({ day: 'scroll', history: 'histBody', search: 'searchBody', movies: 'movieBody', more: 'moreBody' }[t || curTab]);
+}
+function navPush() {
+  navStack.push({ tab: curTab, sel: selDate, hk: histKey, more: moreCur, y: viewScrollEl().scrollTop });
+  if (navStack.length > 60) navStack.shift();
+  updateBack();
+}
+function navBack() {
+  var st = navStack.pop();
+  if (!st) return;
+  closeViewer();
+  if (st.tab === 'day') { showTab('day', true); closeCal(); if (st.sel !== selDate) select(st.sel, true); }
+  else if (st.tab === 'history') { histKey = st.hk; showTab('history', true); }
+  else if (st.tab === 'more') { showTab('more', true); if (st.more && st.more !== 'moreMenu()') { try { (new Function(st.more))(); } catch (e) {} } }
+  else showTab(st.tab, true);
+  updateBack();
+  setTimeout(function () { var el = viewScrollEl(st.tab); if (el) el.scrollTop = st.y || 0; }, 60);
+}
+function updateBack() {
+  var on = navStack.length > 0;
+  document.querySelectorAll('.gback').forEach(function (b) { b.classList.toggle('on', on); });
+}
+function showTab(v, noPush) {
+  if (!noPush && (v !== curTab || v === 'more')) navPush();
   curTab = v;
   document.querySelectorAll('#tabbar .tab[data-v]').forEach(function (t) { t.classList.toggle('on', t.dataset.v === v); });
   document.querySelectorAll('.view').forEach(function (el) { el.classList.toggle('on', el.id === 'view-' + v); });
   document.getElementById('top').style.display = v === 'day' ? '' : 'none';
   if (v === 'history') { if (!histKey) histKey = selDate.slice(5); renderHistory(); }
   if (v === 'search') { if (!searchDone) runSearch(); }
-  if (v === 'movies') renderMovies();
-  if (v === 'more' && !moreTouched) moreMenu();
+  if (v === 'movies' && !mRendered) renderMovies();
+  if (v === 'more') moreMenu();
 }
 // 다른 탭에서 날짜를 누르면 하루 탭으로 이동
-function openDay(dk) { showTab('day'); closeCal(); select(dk, true); }
+function openDay(dk) { navPush(); showTab('day', true); closeCal(); select(dk, true); }
 function dowOf(dk) { return DOW[parse(dk).getDay()]; }
 function agoText(dk) { return yearsAgo(parse(dk)); }
 function stripTags(s) { return String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).join(', '); }
@@ -1157,7 +1236,10 @@ function histStep(n) {
   histKey = pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   renderHistory();
 }
+function openHistoryFromDay() { navPush(); histKey = selDate.slice(5); showTab('history', true); }
+function pickHistDate(v) { if (v) { histKey = v.slice(5); renderHistory(); } }
 function renderHistory() {
+  try { document.getElementById('histPicker').value = selDate.slice(0, 4) + '-' + histKey; } catch (e) {}
   document.getElementById('histLabel').textContent = (+histKey.slice(0, 2)) + '월 ' + (+histKey.slice(3)) + '일';
   var keys = {};
   Object.keys(Store.db).forEach(function (k) { if (k.slice(5) === histKey) keys[k] = 1; });
@@ -1202,7 +1284,8 @@ function renderHistory() {
    검색 — 일지·식단·영화
    검색어 규칙(PC판과 같음):  A,B → 둘 다 포함   A/B → 하나라도   -A → 제외
    ========================================================= */
-var searchSort = 'desc', searchResults = [], searchShown = 0, searchDone = false, _st;
+var searchSort = 'desc', searchYear = 'all', searchResults = [], searchShown = 0, searchDone = false, _st;
+function searchYearPick(y) { searchYear = y; runSearch(); }
 var searchKinds = { diary: true, meals: true, movies: true };
 function searchSoon() { clearTimeout(_st); _st = setTimeout(runSearch, 250); }
 function toggleSort() {
@@ -1256,6 +1339,7 @@ function runSearch() {
   searchResults = []; searchShown = 0;
   if (!q.terms.length) {
     document.getElementById('searchCount').textContent = '';
+    document.getElementById('searchYears').innerHTML = '';
     body.innerHTML = '<div class="vhint">일지·식단·영화에서 찾아요.<br><br>' +
       '<b>소풍,CGV</b> → 둘 다 들어간 날<br><b>소풍/CGV</b> → 하나라도 들어간 날<br><b>소풍 -CGV</b> → CGV는 빼고</div>';
     return;
@@ -1273,9 +1357,20 @@ function runSearch() {
     }
     if (hit.length) searchResults.push({ dk: dk, tags: hit, text: text });
   });
+  // 연도별 개수 → 연도 칩 (결과가 있는 해만)
+  var yc = {}; searchResults.forEach(function (r) { var y = r.dk.slice(0, 4); yc[y] = (yc[y] || 0) + 1; });
+  var total = searchResults.length;
+  if (searchYear !== 'all' && !yc[searchYear]) searchYear = 'all';
+  var ch = '<button class="chip' + (searchYear === 'all' ? ' on' : '') + '" onclick="searchYearPick(\'all\')">전체 ' + total + '</button>';
+  Object.keys(yc).sort().reverse().forEach(function (y) {
+    ch += '<button class="chip' + (searchYear === y ? ' on' : '') + '" onclick="searchYearPick(\'' + y + '\')">' + y + ' <span style="color:#777">' + yc[y] + '</span></button>';
+  });
+  var ycEl = document.getElementById('searchYears'); ycEl.innerHTML = ch;
+  var onC = ycEl.querySelector('.chip.on'); if (onC && searchYear !== 'all') onC.scrollIntoView({ inline: 'center', block: 'nearest' });
+  if (searchYear !== 'all') searchResults = searchResults.filter(function (r) { return r.dk.slice(0, 4) === searchYear; });
   searchResults.sort(function (a, b) { return searchSort === 'desc' ? (a.dk < b.dk ? 1 : -1) : (a.dk < b.dk ? -1 : 1); });
   searchResults.terms = q.terms;
-  document.getElementById('searchCount').textContent = searchResults.length + '일';
+  document.getElementById('searchCount').textContent = searchYear === 'all' ? total + '일' : searchResults.length + ' / ' + total + '일';
   body.innerHTML = searchResults.length ? '' : '<div class="vhint">찾는 기록이 없어요.</div>';
   body.scrollTop = 0;
   moreSearch();
@@ -1312,6 +1407,7 @@ function toggleMovieSort() {
 }
 function movieSoon() { clearTimeout(_mt); _mt = setTimeout(renderMovies, 200); }
 function renderMovies() {
+  mRendered = true;
   var all = [];
   Object.keys(Store.db).sort().forEach(function (dk) {
     var r = Store.db[dk];
@@ -1349,11 +1445,12 @@ function moreMovies() {
   var h = '';
   mList.slice(mShown, mShown + 80).forEach(function (x) {
     var m = x.m, meta = x.k === 't' ? [m.theater, m.people].filter(Boolean).join(' · ') : (m.platform || '');
-    h += '<div class="mrow" onclick="openDay(\'' + x.dk + '\')"><div class="mrow-top"><span class="mno">' + x.no + '</span>' +
+    h += '<div class="mrow" onclick="this.classList.toggle(\'open\')"><div class="mrow-top"><span class="mno">' + x.no + '</span>' +
       '<span class="mtitle">' + (mKind === 'all' ? '<span class="mkind ' + x.k + '">' + (x.k === 't' ? '극장' : 'OTT') + '</span>' : '') + esc(m.title) + (m.rewatch ? ' <span class="rewatch">재감상</span>' : '') + '</span>' +
       (m.rating ? '<span class="mrate">★ ' + stars(m.rating) + '</span>' : '') + '</div>' +
       '<div class="mmeta">' + x.dk.replace(/-/g, '.') + (meta ? ' · ' + esc(meta) : '') + '</div>' +
-      (m.review ? '<div class="mrev">' + esc(m.review) + '</div>' : '') + '</div>';
+      (m.review ? '<div class="mrev">' + esc(m.review) + '</div>' : '') +
+      '<button class="mgo" onclick="event.stopPropagation(); openDay(\'' + x.dk + '\')">이 날 기록 보기 ›</button></div>';
   });
   mShown += 80;
   if (mShown < mList.length) h += '<button class="morebtn" onclick="moreMovies()">더 보기 (' + (mList.length - mShown) + ')</button>';
