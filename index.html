@@ -1200,7 +1200,7 @@ function drawMapList() {
     });
     rows.sort(function (a, b) { return b[1] - a[1]; });
     h += '<div class="stitle">극장 · 관람 횟수</div>' + (rows.length ? bars(rows.slice(0, 40), { color: '#c9a25a', unit: '' }) : '<div class="vhint">위치를 찾은 극장이 없어요.</div>');
-    if (miss.length) h += '<div class="stitle">위치를 못 찾은 극장 ' + miss.length + '곳</div><div class="vhint" style="padding:10px;text-align:left">' +
+    if (miss.length) h += '<div class="stitle">아직 위치를 넣지 않은 극장 ' + miss.length + '곳</div><div class="vhint" style="padding:10px;text-align:left">' +
       miss.sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return esc(x[0]) + ' (' + x[1] + ')'; }).join(', ') +
       '<br><br>PC 프로그램의 <b>📍 극장 위치</b> 화면에서 옛 주소를 넣으면 지도에 나와요.</div>';
     el.innerHTML = h; return;
