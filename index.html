@@ -32,9 +32,9 @@ button { font-family: inherit; color: inherit; background: none; border: none; c
 /* ── 상단 ── */
 .top {
   position: fixed; top: 0; left: 0; right: 0; z-index: 20;
-  background: rgba(10,10,10,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: #0a0a0a;
   border-bottom: 1px solid var(--line);
-  padding: calc(var(--safe-top) + 6px) 12px 8px;
+  padding: calc(var(--safe-top) + 14px) 12px 8px;
 }
 .top-row1 { display: flex; align-items: center; justify-content: space-between; height: 28px; }
 .app-title { font-family: 'Courier New', monospace; font-size: 11px; letter-spacing: .3em; color: #555; font-weight: 700; }
@@ -130,17 +130,17 @@ button { font-family: inherit; color: inherit; background: none; border: none; c
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
   background: rgba(10,10,10,.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
-  display: flex; padding: 6px 0 calc(var(--safe-bot) + 6px);
+  display: flex; padding: 8px 0 max(8px, calc(var(--safe-bot) - 12px));
 }
 .tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 10.5px; color: #555; padding: 4px 0; }
-.tab .ic { font-size: 20px; line-height: 1.2; filter: grayscale(1); opacity: .55; }
+.tab .ic { font-size: 22px; line-height: 1.2; filter: grayscale(1); opacity: .55; }
 .tab.on { color: #ddd; } .tab.on .ic { filter: none; opacity: 1; }
 .tab.soon { opacity: .4; }
 
 /* ── 다른 탭 화면 ── */
 .view { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: var(--bg); z-index: 15; display: none; flex-direction: column; }
 .view.on { display: flex; }
-.vhead { flex-shrink: 0; background: rgba(10,10,10,.95); border-bottom: 1px solid var(--line); padding: calc(var(--safe-top) + 10px) 14px 10px; }
+.vhead { flex-shrink: 0; background: #0a0a0a; border-bottom: 1px solid var(--line); padding: calc(var(--safe-top) + 16px) 14px 10px; }
 .vtitle { font-size: 22px; font-weight: 700; color: #eee; display: flex; align-items: baseline; justify-content: space-between; }
 .vtitle small { font-size: 13px; color: var(--dim); font-weight: 400; }
 .vbody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 6px 14px calc(var(--safe-bot) + 84px); }
@@ -257,6 +257,50 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 .pcard-meta { font-size: 13px; color: #888; margin-top: 3px; }
 .pcard-codes { font-size: 12.5px; color: #6a8ac0; margin-top: 6px; word-break: keep-all; }
 
+/* 잠금 */
+.lock { position: fixed; inset: 0; z-index: 100; background: #0b0b0b; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+.lock.on { display: flex; }
+.lock-ic { font-size: 44px; opacity: .8; }
+.lock .login-btn { display: inline-block; }
+#lockMsg { color: #777; font-size: 13px; min-height: 18px; }
+
+/* 연간 결산 */
+.story { position: fixed; inset: 0; z-index: 70; display: none; flex-direction: column; color: #eee; user-select: none; -webkit-user-select: none; touch-action: none; transition: background .35s; }
+.story.on { display: flex; }
+.story-bars { display: flex; gap: 3px; padding: calc(var(--safe-top) + 12px) 12px 0; }
+.story-bars i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.25); }
+.story-bars i.done { background: rgba(255,255,255,.9); }
+.story-top { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 0; font-size: 13px; color: rgba(255,255,255,.7); }
+.story-top button { font-size: 22px; color: #fff; padding: 0 4px; }
+.story-card { flex: 1; overflow-y: auto; padding: 18px 26px calc(var(--safe-bot) + 30px); display: flex; flex-direction: column; justify-content: center; }
+.sc-kicker { font-size: 13px; letter-spacing: .2em; color: rgba(255,255,255,.6); font-weight: 700; margin-bottom: 14px; }
+.sc-title { font-size: 26px; font-weight: 800; line-height: 1.35; margin-bottom: 18px; word-break: keep-all; }
+.sc-big { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.sc-big small { font-size: 20px; font-weight: 600; margin-left: 4px; color: rgba(255,255,255,.75); }
+.sc-sub { font-size: 15px; color: rgba(255,255,255,.75); margin-top: 8px; line-height: 1.6; word-break: keep-all; }
+.sc-delta { font-size: 13px; font-weight: 700; margin-left: 6px; }
+.sc-delta.up { color: #8fe3a0; } .sc-delta.down { color: #ff9c94; }
+.sc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.sc-box { background: rgba(255,255,255,.08); border-radius: 14px; padding: 12px 14px; }
+.sc-box b { display: block; font-size: 26px; font-weight: 800; }
+.sc-box span { font-size: 12.5px; color: rgba(255,255,255,.7); }
+.sc-list { margin-top: 10px; }
+.sc-li { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 16px; }
+.sc-li .n { width: 22px; color: rgba(255,255,255,.5); font-weight: 700; font-size: 14px; }
+.sc-li .t { flex: 1; word-break: keep-all; }
+.sc-li .v { font-weight: 700; color: rgba(255,255,255,.85); font-size: 14px; }
+.sc-quote { background: rgba(255,255,255,.08); border-radius: 14px; padding: 14px 16px; font-size: 15px; line-height: 1.7; margin-top: 12px; white-space: pre-wrap; word-break: keep-all; }
+.sc-quote .d { display: block; font-size: 12px; color: rgba(255,255,255,.55); margin-bottom: 6px; }
+.sc-go { margin-top: 14px; font-size: 14px; color: #fff; background: rgba(255,255,255,.15); border-radius: 18px; padding: 8px 16px; align-self: flex-start; }
+.sc-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border-radius: 12px; overflow: hidden; margin-top: 14px; }
+.sc-photos .ph { background: rgba(255,255,255,.08); }
+.sc-month { display: flex; align-items: flex-end; gap: 4px; height: 90px; margin-top: 6px; }
+.sc-month div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 10px; color: rgba(255,255,255,.55); }
+.sc-month i { display: block; width: 100%; background: rgba(255,255,255,.75); border-radius: 3px 3px 0 0; min-height: 2px; margin-bottom: 3px; }
+.sc-mlabel { font-size: 13px; color: rgba(255,255,255,.7); margin-top: 16px; }
+.yr-banner { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(120deg, #3b2a6e, #1f4f7a); color: #fff; font-size: 15px; font-weight: 600; }
+.yr-banner span { flex: 1; } .yr-banner small { font-weight: 400; color: rgba(255,255,255,.7); font-size: 12px; }
+
 .toast { position: fixed; left: 50%; bottom: calc(var(--safe-bot) + 84px); transform: translateX(-50%); background: #2a2a2a; color: #ddd; font-size: 13px; padding: 8px 16px; border-radius: 18px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 60; white-space: nowrap; }
 .toast.show { opacity: 1; }
 
@@ -270,6 +314,13 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 </style>
 </head>
 <body>
+<div class="lock" id="lock">
+  <div class="app-title">PERSONAL HISTORY</div>
+  <div class="lock-ic">🔒</div>
+  <button class="login-btn" onclick="unlock()">Face ID로 잠금 해제</button>
+  <div id="lockMsg"></div>
+</div>
+<script>try { if (localStorage.getItem('ph_lock_id')) document.getElementById('lock').classList.add('on'); } catch (e) {}</script>
 
 <div class="loading" id="loading"><div class="app-title">PERSONAL HISTORY</div><div id="loadingMsg">불러오는 중…</div><button class="login-btn" id="loginBtn" onclick="PH_ONEDRIVE.login()">마이크로소프트 계정으로 로그인</button></div>
 
@@ -283,6 +334,7 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
     <span><button class="gback" onclick="navBack()">‹ 뒤로</button><span class="app-title">PERSONAL HISTORY</span></span>
     <span><button class="pill warn" id="reloginBtn" onclick="PH_ONEDRIVE.login()">다시 로그인</button>
     <button class="pill" onclick="openHistoryFromDay()">🕰️ 이 날의 히스토리</button>
+    <button class="pill" onclick="randomDay()" title="랜덤 하루">🎲</button>
     <button class="pill" onclick="goToday()">오늘</button></span>
   </div>
   <div class="date-row">
@@ -378,6 +430,12 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
   <div class="viewer-top"><span id="viewerCount"></span><button onclick="closeViewer()" style="font-size:15px;color:#ddd">닫기</button></div>
   <div class="viewer-img" id="viewerImg"></div>
   <div class="viewer-cap" id="viewerCap"></div>
+</div>
+
+<div class="story" id="story">
+  <div class="story-bars" id="storyBars"></div>
+  <div class="story-top"><span id="storyYear"></span><button onclick="closeStory()">✕</button></div>
+  <div class="story-card" id="storyCard"></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -598,8 +656,10 @@ function render(data, instant) {
     movies.push({ title: m.title, rating: m.rating, meta: m.platform, review: m.review || '', rewatch: m.rewatch });
   });
 
+  var bn = new Date(), by = bn.getMonth() === 11 && bn.getDate() >= 15 ? bn.getFullYear() : (bn.getMonth() === 0 ? bn.getFullYear() - 1 : 0);
+  if (by && Store.has(by + '-06-01') !== undefined) html += '<div class="yr-banner" onclick="openStory(\'' + by + '\')">🎁 <span>' + by + ' 연간 결산<br><small>한 해를 카드로 돌아보기</small></span>›</div>';
   if (!data.diary && !hasMeals && !movies.length && !data.photos.length) {
-    html = '<div class="empty">NO RECORDS</div>';
+    html += '<div class="empty">NO RECORDS</div>';
   }
 
   // 일지
@@ -819,6 +879,19 @@ function initSwipe() {
     cancel: function () { slideSet(mb, 0, 0, 1, true); }
   });
 
+  // 연간 결산: 좌우로 넘기기, 아래로 닫기, 화면 왼쪽/오른쪽 탭
+  var story = document.getElementById('story'), scard = document.getElementById('storyCard');
+  addDrag(story, {
+    move: function (dx, dy) { slideSet(scard, dx * .4, dy * .6, 1 - Math.min(.6, (Math.abs(dx) + dy) / 500)); },
+    side: function (dir) { slideSet(scard, 0, 0, 1); storyStep(dir); },
+    down: function () { slideSet(scard, 0, 0, 1); closeStory(); },
+    cancel: function () { slideSet(scard, 0, 0, 1, true); }
+  });
+  story.addEventListener('click', function (e) {
+    if (e.target.closest('button')) return;
+    storyStep(e.clientX > window.innerWidth * .33 ? 1 : -1);
+  });
+
   // 사진 뷰어
   var vimg = document.getElementById('viewerImg'), viewer = document.getElementById('viewer');
   addDrag(viewer, {
@@ -859,6 +932,303 @@ function initSwipe() {
 function soon() { toast('준비 중이에요'); }
 
 /* =========================================================
+   연간 결산 — 한 해를 스토리 카드로
+   ========================================================= */
+function yearPicker() {
+  moreCur = 'yearPicker()';
+  var b = sub('연간 결산'), ys = yearsList();
+  var h = '<div class="stitle">해를 고르세요</div><div class="menu">';
+  ys.forEach(function (y) {
+    var n = Object.keys(Store.db).filter(function (k) { return k.slice(0, 4) === y && Store.db[k].diary; }).length;
+    h += '<button onclick="openStory(\'' + y + '\')"><span class="mi">🎁</span><span class="mt">' + y + '년<br><span class="ms">기록한 날 ' + n + '일</span></span><span class="chev">›</span></button>';
+  });
+  b.innerHTML = h + '</div>';
+}
+function cnum(n) { return Number(n || 0).toLocaleString('ko-KR'); }
+function delta(cur, prev) {
+  if (!prev && !cur) return '';
+  var d = cur - (prev || 0);
+  if (!d) return '<span class="sc-delta">작년과 같음</span>';
+  return '<span class="sc-delta ' + (d > 0 ? 'up' : 'down') + '">' + (d > 0 ? '▲' : '▼') + Math.abs(d) + '</span>';
+}
+function ratingNum(r) { if (!r) return 0; var n = parseFloat(r); if (!isNaN(n)) return n; return (String(r).match(/★/g) || []).length + (String(r).match(/☆/g) || []).length * .5; }
+function topN(o, n) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, n); }
+function firstLine(dk) {
+  var b = splitDiary((Store.db[dk] || {}).diary).body;
+  return (b.split('\n').filter(function (x) { return x.trim(); })[0] || '').slice(0, 120);
+}
+var _firstSeen = null;
+function personFirstSeen() {   // 인물별 처음 등장한 날
+  if (_firstSeen && _firstSeen.db === Store.db) return _firstSeen.v;
+  var P = Store.people || {}, v = {};
+  Object.keys(Store.db).sort().forEach(function (dk) {
+    var body = splitDiary(Store.db[dk].diary).body; if (!body) return;
+    Object.keys(P).forEach(function (n) { if (!v[n] && P[n].some(function (a) { return a && body.indexOf(a) >= 0; })) v[n] = dk; });
+  });
+  _firstSeen = { db: Store.db, v: v }; return v;
+}
+function yearData(Y) {
+  var D = Store.db, prevY = String(+Y - 1), keys = Object.keys(D).filter(function (k) { return k.slice(0, 4) === Y; }).sort();
+  var r = { Y: Y, keys: keys, days: 0, chars: 0, longest: null, longestLen: 0, mDiary: {}, mMovie: {}, mDrink: {} };
+  keys.forEach(function (k) {
+    var d = splitDiary(D[k].diary).body, m = +k.slice(5, 7);
+    if (d) { r.days++; r.chars += d.length; r.mDiary[m] = (r.mDiary[m] || 0) + 1; if (d.length > r.longestLen) { r.longestLen = d.length; r.longest = k; } }
+    r.mMovie[m] = (r.mMovie[m] || 0) + (D[k].movies || []).length;
+    var sl = symLineOf(D[k].diary); if (sl) r.mDrink[m] = (r.mDrink[m] || 0) + csm(sl, 'ⓐ');
+  });
+  r.prevDays = Object.keys(D).filter(function (k) { return k.slice(0, 4) === prevY && D[k].diary; }).length;
+  // 영화
+  var th = {}, cp = {}, mon = {}, best = null, tCnt = 0, oCnt = 0, prevT = 0, prevO = 0;
+  Object.keys(D).forEach(function (k) {
+    var y = k.slice(0, 4);
+    if (y === prevY) { prevT += (D[k].movies || []).length; prevO += (D[k].ott_movies || []).length; }
+    if (y !== Y) return;
+    (D[k].movies || []).forEach(function (mv) {
+      tCnt++; mon[+k.slice(5, 7)] = (mon[+k.slice(5, 7)] || 0) + 1;
+      var t = (mv.theater || '').trim().replace(/\s*\d+관$/, '').trim(); if (t) th[t] = (th[t] || 0) + 1;
+      (mv.people || '').trim().split(/[,\s]+/).forEach(function (n) { if (n && n !== '혼자') cp[n] = (cp[n] || 0) + 1; });
+      var rn = ratingNum(mv.rating); if (rn && (!best || rn > best.r)) best = { r: rn, mv: mv, dk: k };
+    });
+    (D[k].ott_movies || []).forEach(function (mv) {
+      oCnt++; var rn = ratingNum(mv.rating); if (rn && (!best || rn > best.r)) best = { r: rn, mv: mv, dk: k };
+    });
+  });
+  r.movie = { t: tCnt, o: oCnt, pt: prevT, po: prevO, theater: topN(th, 1)[0], comp: topN(cp, 1)[0], month: topN(mon, 1)[0], best: best };
+  // 기호
+  var by = symByYear(); r.sym = by[Y] || {}; r.psym = by[prevY] || {};
+  // 사람
+  var P = Store.people || {}, hid = {}; ((Store.peopleExtra || {}).hidden || []).forEach(function (n) { hid[n] = 1; });
+  var pc = {}, lastBefore = {}, firstIn = {};
+  Object.keys(D).sort().forEach(function (k) {
+    var body = splitDiary(D[k].diary).body; if (!body) return;
+    var y = k.slice(0, 4); if (y > Y) return;
+    Object.keys(P).forEach(function (n) {
+      if (hid[n] || !P[n].some(function (a) { return a && body.indexOf(a) >= 0; })) return;
+      if (y < Y) lastBefore[n] = k;
+      else { pc[n] = (pc[n] || 0) + 1; if (!firstIn[n]) firstIn[n] = k; }
+    });
+  });
+  r.people = topN(pc, 5);
+  var fs = personFirstSeen();
+  r.newPeople = Object.keys(pc).filter(function (n) { return fs[n] && fs[n].slice(0, 4) === Y; });
+  var reunion = null;
+  Object.keys(firstIn).forEach(function (n) {
+    if (!lastBefore[n]) return;
+    var gap = (parse(firstIn[n]) - parse(lastBefore[n])) / 864e5;
+    if (gap > 365 && (!reunion || gap > reunion.gap)) reunion = { n: n, gap: gap, dk: firstIn[n] };
+  });
+  r.reunion = reunion;
+  // 식단
+  var food = {};
+  keys.forEach(function (k) {
+    var m = D[k].meals || {};
+    ['breakfast', 'lunch', 'dinner'].forEach(function (f) {
+      stripTags(m[f]).split(/[,/·+]|\s{2,}/).forEach(function (x) {
+        x = x.replace(/\(.*?\)/g, '').replace(/\d+(개|잔|병|캔|그릇|인분|조각|장)?$/, '').trim();
+        if (x.length >= 2 && x.length <= 14 && !/^[-xX없음]+$/.test(x)) food[x] = (food[x] || 0) + 1;
+      });
+    });
+  });
+  r.food = topN(food, 5);
+  // 게임
+  var g = {}, re = /게임\(([^)]+)\)/g;
+  keys.forEach(function (k) { var d = D[k].diary || '', mm; re.lastIndex = 0; while ((mm = re.exec(d))) mm[1].split(',').forEach(function (x) { x = x.trim(); if (x) g[x] = (g[x] || 0) + 1; }); });
+  r.games = topN(g, 3);
+  // 사진
+  var pcount = 0, pmax = null, pics = [];
+  Object.keys(Store.photos).forEach(function (k) {
+    if (k.slice(0, 4) !== Y) return;
+    var n = Store.photos[k].length; pcount += n;
+    if (!pmax || n > pmax[1]) pmax = [k, n];
+  });
+  var pmonths = {};
+  Object.keys(Store.photos).sort().forEach(function (k) { if (k.slice(0, 4) === Y && !pmonths[k.slice(5, 7)]) pmonths[k.slice(5, 7)] = Store.photos[k][0]; });
+  pics = Object.keys(pmonths).map(function (m) { return pmonths[m]; }).slice(0, 6);
+  r.photo = { count: pcount, max: pmax, pics: pics };
+  // 날씨
+  var hot = null, cold = null;
+  keys.forEach(function (k) {
+    var w = Store.weather[k]; if (!w || !D[k].diary) return;
+    if (w.tmax != null && (!hot || w.tmax > hot.t)) hot = { t: w.tmax, dk: k };
+    if (w.tmin != null && (!cold || w.tmin < cold.t)) cold = { t: w.tmin, dk: k };
+  });
+  r.hot = hot; r.cold = cold;
+  // 단어
+  var wc = {}, wp = {};
+  initStopwords();
+  Object.keys(D).forEach(function (k) {
+    var y = k.slice(0, 4); if (y !== Y && y !== prevY) return;
+    var body = splitDiary(D[k].diary).body; if (!body) return;
+    var t = y === Y ? wc : wp;
+    (body.match(/[가-힣]{2,}/g) || []).forEach(function (w) { if (!STOPW || !STOPW[w]) t[w] = (t[w] || 0) + 1; });
+  });
+  r.words = topN(wc, 8);
+  r.rising = Object.keys(wc).filter(function (w) { return wc[w] >= 8; })
+    .map(function (w) { return [w, wc[w] / ((wp[w] || 0) + 3), wc[w], wp[w] || 0]; })
+    .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
+  // 처음과 마지막
+  var dk2 = keys.filter(function (k) { return splitDiary(D[k].diary).body; });
+  r.first = dk2[0]; r.last = dk2[dk2.length - 1];
+  return r;
+}
+var storyCards = [], storyIdx = 0, storyBg = [];
+var BGS = ['linear-gradient(160deg,#2b1d5c,#0f2a4a)', 'linear-gradient(160deg,#5c1d2b,#2a0f1a)', 'linear-gradient(160deg,#1d4d3a,#0c2420)',
+  'linear-gradient(160deg,#4a3a12,#1f1608)', 'linear-gradient(160deg,#123d5c,#08182a)', 'linear-gradient(160deg,#4d1d5c,#1f0c2a)'];
+function openStory(Y) {
+  initStopwords();
+  toast('결산을 만드는 중…');
+  setTimeout(function () {
+    var r = yearData(Y), c = [], prevY = +Y - 1;
+    var q = function (dk, text) { return '<div class="sc-quote"><span class="d">' + dk.replace(/-/g, '. ') + ' (' + dowOf(dk) + ')</span>' + esc(text) + '</div>'; };
+    var go = function (dk, label) { return '<button class="sc-go" onclick="event.stopPropagation(); closeStory(); openDay(\'' + dk + '\')">' + (label || '그날 보기') + ' ›</button>'; };
+    var lst = function (rows, unit) { return '<div class="sc-list">' + rows.map(function (x, i) { return '<div class="sc-li"><span class="n">' + (i + 1) + '</span><span class="t">' + esc(x[0]) + '</span>' + (x[1] === '' ? '' : '<span class="v">' + cnum(x[1]) + (unit || '') + '</span>') + '</div>'; }).join('') + '</div>'; };
+    // 1 표지
+    c.push('<div class="sc-kicker">PERSONAL HISTORY</div><div class="sc-title">' + Y + '년을<br>돌아볼까요?</div>' +
+      '<div class="sc-big">' + cnum(r.days) + '<small>일</small></div><div class="sc-sub">일기를 쓴 날 ' + delta(r.days, r.prevDays) + '<br>모두 ' + cnum(r.chars) + '자를 썼어요.</div>' +
+      '<div class="sc-sub" style="margin-top:40px;font-size:13px">화면 오른쪽을 누르면 다음 카드</div>');
+    // 2 영화
+    var M = r.movie;
+    if (M.t + M.o) {
+      var h = '<div class="sc-kicker">MOVIES</div><div class="sc-title">올해 본 영화</div><div class="sc-grid">' +
+        '<div class="sc-box"><b>' + M.t + '편</b><span>극장 ' + delta(M.t, M.pt) + '</span></div>' +
+        '<div class="sc-box"><b>' + M.o + '편</b><span>OTT ' + delta(M.o, M.po) + '</span></div>' +
+        (M.theater ? '<div class="sc-box"><b style="font-size:18px">' + esc(M.theater[0]) + '</b><span>가장 많이 간 극장 · ' + M.theater[1] + '번</span></div>' : '') +
+        (M.comp ? '<div class="sc-box"><b style="font-size:18px">' + esc(M.comp[0]) + '</b><span>가장 많이 함께 본 사람 · ' + M.comp[1] + '번</span></div>' : '') + '</div>';
+      if (M.month) h += '<div class="sc-sub">' + M.month[0] + '월에 가장 많이 봤어요 (' + M.month[1] + '편).</div>';
+      if (M.best) h += '<div class="sc-mlabel">올해 별점 최고작</div><div class="sc-title" style="font-size:22px;margin:4px 0 0">' + esc(M.best.mv.title) + ' <span style="color:#f0c05a">★ ' + M.best.r.toFixed(1) + '</span></div>' +
+        (M.best.mv.review ? '<div class="sc-sub">“' + esc(M.best.mv.review.slice(0, 90)) + (M.best.mv.review.length > 90 ? '…' : '') + '”</div>' : '');
+      c.push(h);
+    }
+    // 3 기호
+    var srows = SYMS.filter(function (s) { return r.sym[s[0]] || r.psym[s[0]]; });
+    if (srows.length) c.push('<div class="sc-kicker">COUNT</div><div class="sc-title">올해의 횟수</div><div class="sc-grid">' +
+      srows.map(function (s) { return '<div class="sc-box"><b>' + (r.sym[s[0]] || 0) + '<small style="font-size:14px">회</small></b><span>' + s[1] + ' ' + s[2] + ' ' + delta(r.sym[s[0]] || 0, r.psym[s[0]] || 0) + '</span></div>'; }).join('') + '</div>');
+    // 4 사람
+    if (r.people.length) {
+      var h2 = '<div class="sc-kicker">PEOPLE</div><div class="sc-title">올해 가장 많이 나온 사람</div>' + lst(r.people, '일');
+      if (r.newPeople.length) h2 += '<div class="sc-mlabel">올해 처음 등장</div><div class="sc-sub" style="margin-top:4px;color:#fff">' + r.newPeople.slice(0, 8).map(esc).join(', ') + '</div>';
+      if (r.reunion) h2 += '<div class="sc-mlabel">오랜만에 다시 만난 사람</div><div class="sc-sub" style="margin-top:4px;color:#fff">' + esc(r.reunion.n) + ' · ' + Math.round(r.reunion.gap / 30) + '개월 만에 (' + r.reunion.dk.slice(5).replace('-', '/') + ')</div>';
+      c.push(h2);
+    }
+    // 5 식단 + 게임
+    if (r.food.length || r.games.length) {
+      var h3 = '';
+      if (r.food.length) h3 += '<div class="sc-kicker">FOOD</div><div class="sc-title">가장 많이 먹은 것</div>' + lst(r.food, '번');
+      if (r.games.length) h3 += '<div class="sc-kicker" style="margin-top:26px">GAME</div><div class="sc-title" style="font-size:20px;margin-bottom:6px">가장 많이 한 게임</div>' + lst(r.games, '일');
+      c.push(h3);
+    }
+    // 6 사진
+    if (r.photo.count) {
+      c.push('<div class="sc-kicker">PHOTOS</div><div class="sc-title">올해 찍은 사진</div><div class="sc-big">' + cnum(r.photo.count) + '<small>장</small></div>' +
+        '<div class="sc-sub">가장 많이 찍은 날은 ' + r.photo.max[0].replace(/-/g, '. ') + ' (' + r.photo.max[1] + '장)</div>' +
+        '<div class="sc-photos">' + r.photo.pics.map(function (p) { return '<div class="ph" data-p="' + encodeURIComponent(p) + '">' + photoInner(p) + '</div>'; }).join('') + '</div>' + go(r.photo.max[0], '그날 보기'));
+    }
+    // 7 날씨
+    if (r.hot || r.cold) {
+      var h4 = '<div class="sc-kicker">WEATHER</div><div class="sc-title">가장 덥고, 가장 추웠던 날</div>';
+      if (r.hot) h4 += '<div class="sc-sub" style="color:#ffb38a;font-weight:700">🔥 ' + Math.round(r.hot.t) + '°</div>' + q(r.hot.dk, firstLine(r.hot.dk));
+      if (r.cold) h4 += '<div class="sc-sub" style="color:#8ac8ff;font-weight:700;margin-top:18px">❄️ ' + Math.round(r.cold.t) + '°</div>' + q(r.cold.dk, firstLine(r.cold.dk));
+      c.push(h4);
+    }
+    // 8 단어
+    if (r.words.length) {
+      var h5 = '<div class="sc-kicker">WORDS</div><div class="sc-title">올해의 단어</div><div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:baseline">' +
+        r.words.map(function (w, i) { return '<span style="font-size:' + (34 - i * 2.5) + 'px;font-weight:800;opacity:' + (1 - i * .07) + '">' + esc(w[0]) + '</span>'; }).join('') + '</div>';
+      if (r.rising.length) h5 += '<div class="sc-mlabel">작년보다 확 늘어난 단어</div>' + lst(r.rising.map(function (x) { return [x[0] + '  ' + x[3] + '→' + x[2], '']; }), '');
+      c.push(h5);
+    }
+    // 9 월별 리듬
+    var bars3 = function (o, label) {
+      var mx = Math.max.apply(null, [1].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { return o[m] || 0; })));
+      return '<div class="sc-mlabel">' + label + '</div><div class="sc-month">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) {
+        return '<div><i style="height:' + ((o[m] || 0) / mx * 70) + 'px"></i>' + m + '</div>'; }).join('') + '</div>';
+    };
+    c.push('<div class="sc-kicker">RHYTHM</div><div class="sc-title">달마다의 리듬</div>' + bars3(r.mDiary, '일기 쓴 날') + bars3(r.mMovie, '극장 영화') + bars3(r.mDrink, 'ⓐ 음주'));
+    // 10 올해의 하루
+    if (r.longest) c.push('<div class="sc-kicker">THE DAY</div><div class="sc-title">일기를 가장 길게 쓴 날</div><div class="sc-big" style="font-size:40px">' +
+      (+r.longest.slice(5, 7)) + '월 ' + (+r.longest.slice(8)) + '일</div><div class="sc-sub">' + cnum(r.longestLen) + '자</div>' + q(r.longest, firstLine(r.longest)) + go(r.longest));
+    // 11 처음과 끝
+    if (r.first) c.push('<div class="sc-kicker">FIRST & LAST</div><div class="sc-title">' + Y + '년의 처음과 끝</div>' + q(r.first, firstLine(r.first)) +
+      (r.last && r.last !== r.first ? q(r.last, firstLine(r.last)) : '') + '<div class="sc-sub" style="margin-top:30px">' + Y + '년, 수고했어요.</div>');
+    storyCards = c; storyIdx = 0;
+    document.getElementById('storyYear').textContent = Y + ' 연간 결산';
+    document.getElementById('story').classList.add('on');
+    showStory();
+  }, 30);
+}
+function showStory() {
+  var st = document.getElementById('story'), card = document.getElementById('storyCard');
+  st.style.background = BGS[storyIdx % BGS.length];
+  card.innerHTML = storyCards[storyIdx]; card.scrollTop = 0;
+  document.getElementById('storyBars').innerHTML = storyCards.map(function (_, i) { return '<i class="' + (i <= storyIdx ? 'done' : '') + '"></i>'; }).join('');
+  loadThumbs(card);
+}
+function storyStep(d) {
+  var n = storyIdx + d;
+  if (n < 0) return;
+  if (n >= storyCards.length) { closeStory(); return; }
+  storyIdx = n; showStory();
+}
+function closeStory() { document.getElementById('story').classList.remove('on'); }
+
+
+/* ── 랜덤 하루: 일지가 있는 날 중 아무 날이나 ── */
+function randomDay() {
+  var ks = Object.keys(Store.db).filter(function (k) { return Store.db[k].diary; });
+  if (!ks.length) return;
+  var k = ks[Math.floor(Math.random() * ks.length)];
+  navPush(); showTab('day', true); closeCal(); select(k, true);
+  toast('🎲 ' + k.replace(/-/g, '. ') + ' (' + agoText(k) + ')');
+}
+
+/* ── Face ID 잠금 (아이폰 패스키 기능 사용) ──
+   켜면 이 앱 전용 패스키를 하나 만들고, 잠금을 풀 때 그 패스키로 Face ID 확인을 받음.
+   기록이 서버로 가지 않고, 아이폰 안에서만 확인함. */
+var LOCK_AFTER = 60 * 1000, _hiddenAt = 0;
+function lockId() { try { return localStorage.getItem('ph_lock_id'); } catch (e) { return null; } }
+function rnd(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+function toB64u(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function fromB64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+async function faceCheck() {
+  await navigator.credentials.get({ publicKey: {
+    challenge: rnd(32), timeout: 60000, userVerification: 'required',
+    allowCredentials: [{ type: 'public-key', id: fromB64u(lockId()), transports: ['internal'] }]
+  } });
+}
+async function enableLock() {
+  try {
+    if (!window.PublicKeyCredential || !(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())) {
+      toast('이 기기에서는 Face ID 잠금을 쓸 수 없어요'); return;
+    }
+    var cred = await navigator.credentials.create({ publicKey: {
+      challenge: rnd(32), timeout: 60000,
+      rp: { name: 'Personal History' },
+      user: { id: rnd(16), name: 'personal-history', displayName: 'Personal History 잠금' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' }
+    } });
+    localStorage.setItem('ph_lock_id', toB64u(cred.rawId));
+    toast('Face ID 잠금을 켰어요');
+  } catch (e) { toast('잠금을 켜지 못했어요'); }
+  if (curTab === 'more') moreMenu();
+}
+async function disableLock() {
+  try { await faceCheck(); localStorage.removeItem('ph_lock_id'); toast('Face ID 잠금을 껐어요'); }
+  catch (e) { toast('확인이 취소됐어요'); }
+  if (curTab === 'more') moreMenu();
+}
+async function unlock() {
+  var msg = document.getElementById('lockMsg'); msg.textContent = '';
+  try { await faceCheck(); document.getElementById('lock').classList.remove('on'); }
+  catch (e) { msg.textContent = '확인되지 않았어요. 다시 눌러 주세요.'; }
+}
+document.addEventListener('visibilitychange', function () {
+  if (!lockId()) return;
+  if (document.visibilityState === 'hidden') _hiddenAt = Date.now();
+  else if (_hiddenAt && Date.now() - _hiddenAt > LOCK_AFTER) { document.getElementById('lock').classList.add('on'); closeViewer(); }
+});
+
+/* =========================================================
    더보기 — 통계·게임·인물·워드클라우드 등
    ========================================================= */
 var moreTouched = false;
@@ -871,6 +1241,7 @@ function moreMenu() {
   document.getElementById('moreHead').innerHTML = '<button class="gback" onclick="navBack()">‹ 뒤로</button><div class="vtitle">더보기</div>';
   updateBack();
   var items = [
+    ['🎁', '연간 결산', '한 해를 카드로 돌아보기', 'yearPicker()'],
     ['📊', '기호 통계', '음주·영화·공연 등 연도별 횟수와 추이', 'symStats()'],
     ['🎟️', '극장 관람 통계', '연도·요일·월별, 극장·동행', 'movieStats()'],
     ['🎮', '게임 기록', '일지에 적은 게임 플레이 횟수', 'gameStats()'],
@@ -883,7 +1254,11 @@ function moreMenu() {
     h += '<button onclick="navPush(); ' + it[3] + '"><span class="mi">' + it[0] + '</span><span class="mt">' + it[1] +
       (it[2] ? '<br><span class="ms">' + it[2] + '</span>' : '') + '</span><span class="chev">›</span></button>';
   });
-  h += '</div><div class="menu" style="margin-top:22px"><button onclick="Store.refresh(false)"><span class="mi">🔄</span><span class="mt">새 기록 확인</span></button>' +
+  var lockOn = !!lockId();
+  h += '</div><div class="menu" style="margin-top:22px"><button onclick="randomDay()"><span class="mi">🎲</span><span class="mt">랜덤 하루<br><span class="ms">아무 날이나 하나 열어 보기</span></span><span class="chev">›</span></button></div>' +
+    '<div class="menu" style="margin-top:22px"><button onclick="' + (lockOn ? 'disableLock()' : 'enableLock()') + '"><span class="mi">🔒</span><span class="mt">Face ID 잠금<br><span class="ms">' +
+    (lockOn ? '켜짐 · 앱을 열 때와 1분 넘게 나갔다 올 때 잠겨요' : '꺼짐 · 누르면 켜요') + '</span></span><span class="chev">' + (lockOn ? '끄기' : '켜기') + '</span></button>' +
+    '<button onclick="Store.refresh(false)"><span class="mi">🔄</span><span class="mt">새 기록 확인</span></button>' +
     (window.PH_ONEDRIVE && !Store.demo ? '<button onclick="if(confirm(\'로그아웃하고 아이폰에 저장된 기록을 지울까요?\')) PH_ONEDRIVE.logout()"><span class="mi">🚪</span><span class="mt">로그아웃</span></button>' : '') +
     '</div>';
   var b = document.getElementById('moreBody'); b.innerHTML = h; b.scrollTop = 0;
@@ -1116,15 +1491,19 @@ function personView(name) {
 
 /* ── 워드클라우드 ── */
 var STOPW = null;
+function initStopwords() {
+  if (STOPW) return;
+  {
+    STOPW = {};
+    ('이가을를은는으로에서에게에와과도만이랑랑하고이고고그리고그래서하지만근데아직정말진짜조금좀너무매우많이다시있어없어했다했는데했음함갔다왔다이었다였다이다이라고라고해서해도하면되어되어서되는되고있는있는데없는없는데이런저런그런어떤무슨어디뭐왜어떻게얼마나그냥그냥은은도도은는이다했다것이다것이라고것도것을것이라'.split(''))
+      .concat(['분에', '시에', '반에', '쯤에', '하다가', '다가', '해서', '에서', '하고', '정도', '시간', '그리고', '같이', '다시', '조금', '잠깐', '그냥', '먼저', '계속', '그', '저', '이', '그게', '그거', '이거', '저거', '거', '뭔가', '어서', '서', '고서', '아서', '면서', '는데', '은데', '니까', '니', '지', '며', '나', '나서', '하여', '하며', '하니', '수가', '수는', '수도', '수를', '에는', '에도', '에서는', '한테', '한테서', '보다', '부터', '까지', '처럼', '만큼', '라도', '이나', '이며', '이랑'])
+      .forEach(function (w) { STOPW[w] = 1; });
+  }
+}
 function wordCloud(year) {
   moreCur = "wordCloud('" + (year || 'all') + "')";
   year = year || 'all';
-  if (!STOPW) {
-    STOPW = {};
-    ('이가을를은는으로에서에게에와과도만이랑랑하고이고고그리고그래서하지만근데아직정말진짜조금좀너무매우많이다시있어없어했다했는데했음함갔다왔다이었다였다이다이라고라고해서해도하면되어되어서되는되고있는있는데없는없는데이런저런그런어떤무슨어디뭐왜어떻게얼마나그냥그냥은은도도은는이다했다것이다것이라고것도것을것이라'.split(''))
-      .concat(['그', '저', '이', '그게', '그거', '이거', '저거', '거', '뭔가', '어서', '서', '고서', '아서', '면서', '는데', '은데', '니까', '니', '지', '며', '나', '나서', '하여', '하며', '하니', '수가', '수는', '수도', '수를', '에는', '에도', '에서는', '한테', '한테서', '보다', '부터', '까지', '처럼', '만큼', '라도', '이나', '이며', '이랑'])
-      .forEach(function (w) { STOPW[w] = 1; });
-  }
+  initStopwords();
   var b = sub('워드클라우드', yearChips(year, 'wordCloud'));
   b.innerHTML = '<div class="vhint">세는 중…</div>';
   setTimeout(function () {
@@ -1198,7 +1577,7 @@ function showTab(v, noPush) {
   document.querySelectorAll('#tabbar .tab[data-v]').forEach(function (t) { t.classList.toggle('on', t.dataset.v === v); });
   document.querySelectorAll('.view').forEach(function (el) { el.classList.toggle('on', el.id === 'view-' + v); });
   document.getElementById('top').style.display = v === 'day' ? '' : 'none';
-  if (v === 'history') { if (!histKey) histKey = selDate.slice(5); renderHistory(); }
+  if (v === 'history') { if (!noPush || !histKey) histKey = key(new Date()).slice(5); renderHistory(); }
   if (v === 'search') { if (!searchDone) runSearch(); }
   if (v === 'movies' && !mRendered) renderMovies();
   if (v === 'more') moreMenu();
