@@ -344,6 +344,44 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 .login-btn:active { background: #3a4050; }
 .pill.warn { color: #f0c05a; border-color: #5a4a20; display: none; }
 .ph img { opacity: 0; transition: opacity .25s; } .ph img.on { opacity: 1; }
+
+/* ── 아이패드 (넓은 화면) — 아이폰 화면은 그대로 ── */
+@media (min-width: 700px) {
+  :root { --colw: 780px; --side: max(16px, calc((100vw - var(--colw)) / 2)); }
+  .top, .vhead { padding-left: var(--side); padding-right: var(--side); }
+  .scroll, .vbody { padding-left: var(--side); padding-right: var(--side); }
+  .tabbar { padding-left: max(0px, calc((100vw - 620px) / 2)); padding-right: max(0px, calc((100vw - 620px) / 2)); }
+  .diary { font-size: 17.5px; line-height: 1.85; }
+  .meal-txt { font-size: 16px; }
+  .movie-title { font-size: 17px; }
+  .movie-review { font-size: 15.5px; }
+  .h-diary { font-size: 16px; }
+  .photos { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .h-photos { grid-template-columns: repeat(6, 1fr); }
+  .day { height: 50px; font-size: 15.5px; }
+  .cal-wrap.open { max-height: 480px; }
+  .mapbox { height: 58vh; }
+  .story-bars, .story-top, .story-card { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; }
+}
+/* 아이패드 가로: 왼쪽은 날짜·달력, 오른쪽은 그날 기록 */
+@media (min-width: 1000px) and (min-height: 600px) {
+  :root { --sidew: 360px; --tabh: calc(max(8px, calc(var(--safe-bot) - 12px)) + 63px); }
+  .top { right: auto; width: var(--sidew); bottom: var(--tabh); padding: calc(var(--safe-top) + 14px) 16px 16px;
+         border-bottom: none; border-right: 1px solid var(--line); overflow-y: auto; }
+  .cal-wrap, .cal-wrap.open { max-height: none; overflow: visible; }
+  .cal-head { padding-top: 16px; }
+  .date-main .caret { display: none; }
+  .date-btn { cursor: default; }
+  .scroll { left: var(--sidew); --side: max(24px, calc((100vw - var(--sidew) - 760px) / 2)); }
+  .toast { left: calc(50% + var(--sidew) / 2); }
+  .top .cal-sum { display: block; }
+}
+.cal-sum { display: none; margin-top: 18px; }
+.cs-h { font-size: 11px; letter-spacing: .16em; color: #555; font-weight: 700; margin-bottom: 8px; }
+.cs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cs-grid div { background: var(--card); border-radius: 12px; padding: 10px 12px; }
+.cs-grid b { display: block; font-size: 22px; color: #eee; }
+.cs-grid span { font-size: 12px; color: #888; display: flex; align-items: center; gap: 5px; }
 </style>
 </head>
 <body>
@@ -389,6 +427,7 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
     </div>
     <div class="cal-dow"><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div><div>일</div></div>
     <div class="cal-grid" id="calGrid"></div>
+    <div class="cal-sum" id="calSum"></div>
   </div>
 </header>
 
@@ -535,7 +574,13 @@ var Store = {
 /* ── 상태 ── */
 var DOW = ['일','월','화','수','목','금','토'];
 var selDate, calY, calM, minYear = 2004, maxYear = new Date().getFullYear();
-var PHOTO_FIRST = 9;
+var PHOTO_FIRST = photoFirst();
+// 화면 크기: 0 = 아이폰, 1 = 아이패드 세로, 2 = 아이패드 가로(왼쪽 달력 + 오른쪽 기록)
+function screenKind() {
+  var w = window.innerWidth, h = window.innerHeight;
+  return (w >= 1000 && h >= 600) ? 2 : (w >= 700 ? 1 : 0);
+}
+function photoFirst() { return screenKind() ? 12 : 9; }      // 한 줄 3칸(아이폰) / 4칸(아이패드), 세 줄까지 보여 줌
 
 function pad(n) { return String(n).padStart(2, '0'); }
 function key(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -574,7 +619,7 @@ function stars(s) {
   if (resume && resume.tab && resume.tab !== 'day') { if (resume.hk) histKey = resume.hk; showTab(resume.tab, true); }
   document.getElementById('loading').style.display = 'none';
   layoutTop();
-  window.addEventListener('resize', layoutTop);
+  window.addEventListener('resize', onResize);
   initSwipe();
   if (Store.refreshLater) Store.refresh(true);
   document.addEventListener('visibilitychange', function () {   // 앱으로 돌아올 때 10분 지났으면 새 기록 확인
@@ -593,7 +638,19 @@ function setYearRange() {
 }
 
 function layoutTop() {
-  document.getElementById('spacerTop').style.height = document.getElementById('top').offsetHeight + 'px';
+  var sp = document.getElementById('spacerTop');
+  if (screenKind() === 2) sp.style.height = 'calc(env(safe-area-inset-top, 0px) + 6px)';   // 가로: 달력이 왼쪽에 있어서 위를 비울 필요 없음
+  else sp.style.height = document.getElementById('top').offsetHeight + 'px';
+}
+var _kind = screenKind();
+function onResize() {
+  layoutTop();
+  var k = screenKind();
+  if (k === _kind) return;
+  _kind = k; PHOTO_FIRST = photoFirst();
+  if (selDate) select(selDate, true);
+  if (curTab === 'history' && histKey) renderHistory();
+  setTimeout(layoutTop, 300);
 }
 
 /* ── 날짜 이동 ── */
@@ -623,8 +680,10 @@ function yearsAgo(d) {
   if (days === 0) return '오늘';
   if (days === 1) return '어제';
   if (days < 0) return '';
-  if (days < 365) return days + '일 전';
-  return Math.floor(days / 365.25) + '년 전';
+  var y = now.getFullYear() - d.getFullYear();
+  if (now.getMonth() < d.getMonth() || (now.getMonth() === d.getMonth() && now.getDate() < d.getDate())) y--;
+  if (y < 1) return days + '일 전';
+  return y + '년 전';
 }
 function step(n, instant) {
   var d = parse(selDate); d.setDate(d.getDate() + n);
@@ -676,6 +735,26 @@ function drawCal() {
     h += '<div class="' + c + '" onclick="pick(\'' + dk + '\')"><span class="n">' + d + '</span><div class="dots">' + dots + '</div></div>';
   }
   g.innerHTML = h;
+  drawCalSum();
+}
+// 아이패드 가로 화면: 달력 아래에 이달의 기록 요약
+function drawCalSum() {
+  var el = document.getElementById('calSum'); if (!el) return;
+  if (screenKind() !== 2) { el.innerHTML = ''; return; }
+  var pre = calY + '-' + pad(calM) + '-', diary = 0, meal = 0, movie = 0, photo = 0, pd = 0;
+  Object.keys(Store.db).forEach(function (k) {
+    if (k.indexOf(pre) !== 0) return;
+    var r = Store.db[k];
+    if (r.diary) diary++;
+    if (r.meals) meal++;
+    movie += (r.movies || []).length + (r.ott_movies || []).length;
+  });
+  Object.keys(Store.photos).forEach(function (k) { if (k.indexOf(pre) === 0) { photo += Store.photos[k].length; pd++; } });
+  el.innerHTML = '<div class="cs-h">' + calM + '월의 기록</div><div class="cs-grid">' +
+    '<div><b>' + diary + '</b><span><i class="dot d-diary"></i>일지 쓴 날</span></div>' +
+    '<div><b>' + meal + '</b><span><i class="dot d-meal"></i>식단 쓴 날</span></div>' +
+    '<div><b>' + movie + '</b><span><i class="dot d-movie"></i>본 영화</span></div>' +
+    '<div><b>' + cnum(photo) + '</b><span><i class="dot d-photo"></i>사진 (' + pd + '일)</span></div></div>';
 }
 function pick(dk) { if (dk !== selDate) navPush(); select(dk); closeCal(); }
 
@@ -2116,11 +2195,11 @@ function renderHistory() {
     });
     if (ps.length) {
       h += '<div class="h-photos">';
-      var show = ps.length > 4 ? 3 : 4;
+      var cols = screenKind() ? 6 : 4, show = ps.length > cols ? cols - 1 : cols;
       ps.forEach(function (p, i) {
         h += '<div class="ph' + (i >= show ? ' hidden' : '') + '" data-p="' + encodeURIComponent(p) + '" onclick="event.stopPropagation(); openViewer(' + i + ', Store.photos[\'' + dk + '\'])">' + photoInner(p) + '</div>';
       });
-      if (ps.length > 4) h += '<div class="ph-more" onclick="event.stopPropagation(); morePhotos(this)">+' + (ps.length - 3) + '<span>더 보기</span></div>';
+      if (ps.length > cols) h += '<div class="ph-more" onclick="event.stopPropagation(); morePhotos(this)">+' + (ps.length - cols + 1) + '<span>더 보기</span></div>';
       h += '</div>';
     }
     h += '</div>';
