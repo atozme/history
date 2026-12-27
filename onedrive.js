@@ -220,17 +220,24 @@
     var alt = gone.map(function (p) { var d = drivePath(p), c = d.normalize('NFC'); return [p, c === d ? d.normalize('NFD') : c, d]; }), same = alt.filter(function (a) { return a[1] === a[2]; }).map(function (a) { return a[0]; });
     alt = alt.filter(function (a) { return a[1] !== a[2]; }); gone = same;
     (await batch(alt.map(function (a) { return '/me/drive/root:/' + enc(a[1]) + ':' + TH; }))).forEach(function (x, i) { sortOut(alt[i][0], x, 'ok', gone); });
-    // 3) 다른 폴더로 옮긴 경우: 이름으로 찾되, 폴더 이름이나 찍은 날짜가 맞아야 인정
-    var found = [], nm = function (s) { return String(s || '').normalize('NFC').toLowerCase(); };
-    (await batch(gone.map(function (p) { return "/me/drive/root/search(q='" + encodeURIComponent(drivePath(p).split('/').pop().replace(/'/g, "''")) + "')?$top=50"; }))).forEach(function (x, i) {
-      var p = gone[i], seg = drivePath(p).split('/'), name = nm(seg.pop()), dir = nm(seg.pop()), day = dateOf(p), best = null;
-      if (x.status !== 200) return fail(p, x.status === 429 || x.status >= 500 ? 'busy' : 'gone');
-      (x.body.value || []).forEach(function (f) {
-        if (nm(f.name) !== name) return; var pr = f.parentReference || {}, d = nm(pr.name || decodeURIComponent(pr.path || '').split('/').pop());
-        var n = (dir && d === dir ? 1 : 0) + (day && f.photo && String(f.photo.takenDateTime || '').slice(0, 10) === day ? 2 : 0); if (n && (!best || n > best.n)) best = { n: n, id: f.id };
-      });
-      if (best) found.push([p, best.id]); else fail(p, 'gone');
+    // 3) 다른 폴더에 있는 경우: 이름으로 찾은 뒤, 있는 자리와 찍은 날짜를 하나씩 확인해서 맞아야 인정
+    var found = [], nm = function (s) { return String(s || '').normalize('NFC').toLowerCase(); }, plain = function (n) { return n.replace(/\(\d\)(?=\.[^.]+$)/, ''); };
+    var want = gone.map(function (p) { var seg = drivePath(p).split('/'), name = seg.pop(); return { p: p, name: nm(name), base: nm(plain(name)), q: plain(name), dirs: seg.map(nm), day: dateOf(p) }; }), cand = [];
+    (await batch(want.map(function (w) { return "/me/drive/root/search(q='" + encodeURIComponent(w.q.replace(/'/g, "''")) + "')?$top=50"; }))).forEach(function (x, i) {
+      var w = want[i]; if (x.status !== 200) { w.bad = true; return fail(w.p, x.status === 429 || x.status >= 500 ? 'busy' : 'gone'); }
+      var hit = (x.body.value || []).filter(function (f) { var n = nm(f.name); return n === w.name || n === w.base; }).slice(0, 12); w.n = hit.length; hit.forEach(function (f) { cand.push([w, f]); });
     });
+    (await batch(cand.map(function (c) { return '/me/drive/items/' + c[1].id + '?$select=id,name,photo,parentReference'; }))).forEach(function (x, i) {
+      var w = cand[i][0], f = x.status === 200 && x.body && x.body.id ? x.body : cand[i][1], pr = f.parentReference || {}, path = '';
+      try { path = decodeURIComponent(pr.path || ''); } catch (e) { path = pr.path || ''; }
+      var up = nm(path.split('root:')[1] || '').split('/').filter(Boolean), last = nm(pr.name) || up[up.length - 1] || '', dir = w.dirs[w.dirs.length - 1], exact = nm(f.name) === w.name;
+      var date = w.day && f.photo && String(f.photo.takenDateTime || '').slice(0, 10) === w.day, n = date ? 4 : 0;
+      if (exact) { if (dir && last === dir) n += 2; else if (dir && w.dirs.length > 2 && up.slice(0, w.dirs.length).join('/') === w.dirs.join('/')) n += 1; }   // 같은 이름의 폴더이거나, 그 폴더 안의 하위 폴더 (예: 분류)
+      else if (up.length > w.dirs.length && up.slice(0, w.dirs.length).join('/') === w.dirs.join('/')) n += 1;                       // NAS에서 (2)가 붙은 사진: 하위 폴더의 것만
+      else if (!date) n = 0;
+      if (n && (!w.best || n > w.best.n)) w.best = { n: n, id: f.id };
+    });
+    want.forEach(function (w) { if (w.best) found.push([w.p, w.best.id]); else if (!w.bad) fail(w.p, 'gone'); });
     var lost2 = [];
     (await batch(found.map(function (a) { return '/me/drive/items/' + a[1] + TH; }))).forEach(function (x, i) { sortOut(found[i][0], x, 'moved', lost2); }); lost2.forEach(function (p) { fail(p, 'gone'); });
     // 4) 파일은 있는데 작은 미리보기가 없는 경우: 원본을 그대로
