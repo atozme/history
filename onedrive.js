@@ -181,24 +181,64 @@
     var m = s.match(/\/OneDrive[^\/]*\/(.*)$/i);
     return m ? m[1] : null;
   }
-  var _thumbs = {};   // path → {m, l, t}
-  async function thumbs(paths) {
-    var need = paths.filter(function (p) { var c = _thumbs[p]; return drivePath(p) && !(c && Date.now() - c.t < 45 * 60 * 1000); });
-    for (var i = 0; i < need.length; i += 20) {
-      var chunk = need.slice(i, i + 20);
-      var r = await graph('/$batch', { method: 'POST', body: { requests: chunk.map(function (p, j) {
-        return { id: String(j), method: 'GET', url: '/me/drive/root:/' + enc(drivePath(p)) + ':/thumbnails?$select=medium,large' };
-      }) } });
-      if (!r.ok) continue;
-      var j = await r.json();
-      (j.responses || []).forEach(function (res) {
-        var p = chunk[+res.id], v = res.body && res.body.value && res.body.value[0];
-        _thumbs[p] = v ? { m: v.medium && v.medium.url, l: v.large && v.large.url, t: Date.now() } : { t: Date.now() };
-      });
+  var _thumbs = {};   // path → {m, l, how, why, t, keep}
+  // 여러 요청을 한 번에. 원드라이브가 바쁘다고 하면(429·5xx) 그것만 잠시 뒤 다시
+  async function batch(urls) {
+    var out = [], left = urls.map(function (u, i) { return i; });
+    for (var n = 0; n < 4 && left.length; n++) {
+      if (n) await new Promise(function (ok) { setTimeout(ok, wait); });
+      var wait = 800 * (n + 1), next = [];
+      for (var i = 0; i < left.length; i += 20) {
+        var part = left.slice(i, i + 20), r = await graph('/$batch', { method: 'POST', body: { requests: part.map(function (k) { return { id: String(k), method: 'GET', url: urls[k] }; }) } });
+        if (!r.ok) { next = next.concat(part); continue; }
+        ((await r.json()).responses || []).forEach(function (x) {
+          out[+x.id] = x;
+          if (x.status === 429 || x.status >= 500) { next.push(+x.id); var ra = +((x.headers || {})['Retry-After'] || 0) * 1000; wait = Math.max(wait, Math.min(ra, 8000)); }
+        });
+      }
+      left = next;
     }
-    var out = {};
-    paths.forEach(function (p) { out[p] = _thumbs[p] || {}; });
-    return out;
+    return urls.map(function (u, i) { return out[i] || { status: 503 }; });
+  }
+  var TH = '/thumbnails?$select=medium,large';
+  function urlOf(x) { var v = x.body && x.body.value && x.body.value[0]; return v && ((v.medium && v.medium.url) || (v.large && v.large.url)) ? { m: (v.medium || v.large).url, l: (v.large || v.medium).url } : null; }
+  var _dateOf = null;   // 사진 → 목록의 날짜 (이름이 같은 사진 중 맞는 것을 고를 때)
+  function dateOf(p) {
+    var ph = window.Store && Store.photos; if (!ph) return '';
+    if (!_dateOf || _dateOf.src !== ph) { _dateOf = { src: ph, map: {} }; Object.keys(ph).forEach(function (dk) { ph[dk].forEach(function (x) { _dateOf.map[x] = dk; }); }); }
+    return _dateOf.map[p] || '';
+  }
+  async function thumbs(paths) {
+    var need = paths.filter(function (p, i) { var c = _thumbs[p]; return paths.indexOf(p) === i && !(c && Date.now() - c.t < c.keep); });
+    var put = function (p, u, how) { _thumbs[p] = { m: u.m, l: u.l, how: how, t: Date.now(), keep: 45 * 6e4 }; }, fail = function (p, why) { _thumbs[p] = { why: why, t: Date.now(), keep: why === 'busy' ? 0 : 5 * 6e4 }; };
+    var todo = [], gone = [], noview = [];
+    need.forEach(function (p) { if (drivePath(p)) todo.push(p); else fail(p, 'path'); });
+    // 1) 목록에 적힌 자리
+    var sortOut = function (p, x, how, lost) { var u = urlOf(x); if (u) put(p, u, how); else if (x.status === 404) lost.push(p); else if (x.status === 200) noview.push([p, x]); else fail(p, 'busy'); };
+    (await batch(todo.map(function (p) { return '/me/drive/root:/' + enc(drivePath(p)) + ':' + TH; }))).forEach(function (x, i) { sortOut(todo[i], x, 'ok', gone); });
+    // 2) 한글 이름의 저장 방식(맥·윈도우)이 다른 경우
+    var alt = gone.map(function (p) { var d = drivePath(p), c = d.normalize('NFC'); return [p, c === d ? d.normalize('NFD') : c, d]; }), same = alt.filter(function (a) { return a[1] === a[2]; }).map(function (a) { return a[0]; });
+    alt = alt.filter(function (a) { return a[1] !== a[2]; }); gone = same;
+    (await batch(alt.map(function (a) { return '/me/drive/root:/' + enc(a[1]) + ':' + TH; }))).forEach(function (x, i) { sortOut(alt[i][0], x, 'ok', gone); });
+    // 3) 다른 폴더로 옮긴 경우: 이름으로 찾되, 폴더 이름이나 찍은 날짜가 맞아야 인정
+    var found = [], nm = function (s) { return String(s || '').normalize('NFC').toLowerCase(); };
+    (await batch(gone.map(function (p) { return "/me/drive/root/search(q='" + encodeURIComponent(drivePath(p).split('/').pop().replace(/'/g, "''")) + "')?$top=50"; }))).forEach(function (x, i) {
+      var p = gone[i], seg = drivePath(p).split('/'), name = nm(seg.pop()), dir = nm(seg.pop()), day = dateOf(p), best = null;
+      if (x.status !== 200) return fail(p, x.status === 429 || x.status >= 500 ? 'busy' : 'gone');
+      (x.body.value || []).forEach(function (f) {
+        if (nm(f.name) !== name) return; var pr = f.parentReference || {}, d = nm(pr.name || decodeURIComponent(pr.path || '').split('/').pop());
+        var n = (dir && d === dir ? 1 : 0) + (day && f.photo && String(f.photo.takenDateTime || '').slice(0, 10) === day ? 2 : 0); if (n && (!best || n > best.n)) best = { n: n, id: f.id };
+      });
+      if (best) found.push([p, best.id]); else fail(p, 'gone');
+    });
+    var lost2 = [];
+    (await batch(found.map(function (a) { return '/me/drive/items/' + a[1] + TH; }))).forEach(function (x, i) { sortOut(found[i][0], x, 'moved', lost2); }); lost2.forEach(function (p) { fail(p, 'gone'); });
+    // 4) 파일은 있는데 작은 미리보기가 없는 경우: 원본을 그대로
+    var at = {}; found.forEach(function (a) { at[a[0]] = a[1]; });
+    (await batch(noview.map(function (a) { var p = a[0]; return at[p] ? '/me/drive/items/' + at[p] : '/me/drive/root:/' + enc(drivePath(p)); }))).forEach(function (x, i) {
+      var u = x.body && (x.body['@microsoft.graph.downloadUrl'] || x.body['@content.downloadUrl']); if (u) put(noview[i][0], { m: u, l: u }, 'orig'); else fail(noview[i][0], x.status === 429 || x.status >= 500 ? 'busy' : 'noview');
+    });
+    var out = {}; paths.forEach(function (p) { out[p] = _thumbs[p] || {}; }); return out;
   }
 
   window.PH_ONEDRIVE = {

@@ -87,7 +87,10 @@ button { font-family: inherit; color: inherit; background: none; border: none; c
 
 .syms { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .sym { font-size: 15px; padding: 1px 9px; border-radius: 10px; background: #1f1f1f; }
-.sym-red { color: var(--red); } .sym-blue { color: var(--blue); }
+.ico { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; font-weight: 600; line-height: 1; padding: 6px 11px 6px 8px; border-radius: 16px; color: var(--c); background: color-mix(in srgb, var(--c) 15%, #161616); }
+.ico svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ico b { font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+.ico.bare { padding: 8px; border-radius: 12px; }
 .diary { white-space: pre-wrap; word-break: keep-all; font-size: 16px; line-height: 1.75; color: #d4d4d4; }
 
 .meal { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid #222; }
@@ -163,7 +166,9 @@ button { font-family: inherit; color: inherit; background: none; border: none; c
 .h-line.mv b { color: var(--red); }
 .h-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 10px; border-radius: 10px; overflow: hidden; }
 .h-photos .ph-more { font-size: 15px; }
-.syms.sm { margin-bottom: 6px; } .syms.sm .sym { font-size: 13px; padding: 0 7px; }
+.syms.sm { margin-bottom: 8px; } .syms.sm .ico { font-size: 12.5px; padding: 5px 9px 5px 7px; } .syms.sm .ico svg { width: 16px; height: 16px; }
+.h-meals { margin-top: 10px; padding-top: 2px; border-top: 1px solid #222; }
+.h-meals .meal { padding: 8px 0; } .h-meals .meal-txt { font-size: 14.5px; line-height: 1.6; color: #b8b8b8; }
 
 /* 검색 */
 .sbox { display: flex; gap: 8px; margin-top: 8px; }
@@ -243,7 +248,7 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 .tbl td.z { color: #3a3a3a; } .tbl tr.sum td { color: #f0c05a; font-weight: 700; }
 .srow { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid #1e1e1e; }
 .srow:active { background: #161616; }
-.srow .sym { flex-shrink: 0; min-width: 36px; text-align: center; }
+.srow .ico { flex-shrink: 0; }
 .srow .lbl { flex: 1; font-size: 15.5px; color: #ddd; }
 .srow .val { font-size: 16px; color: #eee; font-weight: 700; }
 .srow .val small { color: #777; font-weight: 400; font-size: 12px; margin-left: 2px; }
@@ -404,9 +409,8 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
   <div class="top-row1">
     <span><button class="gback" onclick="navBack()">‹ 뒤로</button><span class="app-title">PERSONAL HISTORY</span></span>
     <span><button class="pill warn" id="reloginBtn" onclick="PH_ONEDRIVE.login()">다시 로그인</button>
-    <button class="pill" onclick="openHistoryFromDay()">🕰️ 이 날의 히스토리</button>
-    <button class="pill" onclick="randomDay()" title="랜덤 하루">🎲</button>
-    <button class="pill" onclick="goToday()">오늘</button></span>
+    <button class="pill" onclick="openHistoryFromDay()" title="이 날의 히스토리" aria-label="이 날의 히스토리">🕰️</button>
+    <button class="pill" onclick="randomDay()" title="랜덤 하루" aria-label="랜덤 하루">🎲</button></span>
   </div>
   <div class="date-row">
     <button class="nav-arrow" onclick="step(-1)">‹</button>
@@ -491,9 +495,9 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 </section>
 
 <nav class="tabbar" id="tabbar">
-  <button class="tab on" data-v="day" onclick="showTab('day')"><span class="ic">📖</span>하루</button>
+  <button class="tab on" data-v="day" onclick="tabDay()"><span class="ic">📖</span>하루</button>
   <button class="tab" data-v="history" onclick="showTab('history')"><span class="ic">🕰️</span>히스토리</button>
-  <button class="tab" data-v="search" onclick="showTab('search')"><span class="ic">🔍</span>검색</button>
+  <button class="tab" data-v="search" onclick="tabSearch()"><span class="ic">🔍</span>검색</button>
   <button class="tab" data-v="movies" onclick="showTab('movies')"><span class="ic">🎬</span>영화</button>
   <button class="tab" data-v="more" onclick="showTab('more')"><span class="ic">☰</span>더보기</button>
 </nav>
@@ -668,7 +672,7 @@ function select(dk, instant) {
   var w = Store.weather[dk], sub = [];
   if (hol) sub.push('<span class="hol">' + esc(hol) + '</span>');
   if (w) {
-    var tt = [w.tmin, w.tmax].filter(function (x) { return x !== null && x !== undefined; }).map(function (x) { return Math.round(x) + '°'; }).join(' / ');
+    var tt = tempText(w);
     sub.push(esc(w.icon + ' ' + w.desc) + (tt ? '  ' + tt : ''));
   }
   var ago = yearsAgo(d); if (ago) sub.push(ago);
@@ -676,6 +680,7 @@ function select(dk, instant) {
   drawCal();
   render(Store.day(dk), instant);
 }
+function tempText(w) { return [w.tmin, w.tmax].filter(function (x) { return x !== null && x !== undefined; }).map(function (x) { return Math.round(x) + '°'; }).join(' / '); }
 function yearsAgo(d) {
   var now = new Date(); now.setHours(0, 0, 0, 0);
   var days = Math.round((now - d) / 864e5);
@@ -691,7 +696,13 @@ function step(n, instant) {
   var d = parse(selDate); d.setDate(d.getDate() + n);
   select(key(d), instant);
 }
-function goToday() { select(key(new Date())); closeCal(); }
+// 아래 「하루」 탭: 언제 눌러도 오늘로
+function tabDay() {
+  var t = key(new Date());
+  if (curTab !== 'day' || selDate !== t) navPush();
+  if (curTab !== 'day') showTab('day', true);
+  closeCal(); select(t);
+}
 
 /* ── 달력 ── */
 function toggleCal() {
@@ -780,22 +791,10 @@ function render(data, instant) {
 
   // 일지
   if (data.diary) {
-    var lines = data.diary.split('\n'), sym = '', body = lines;
-    if (lines.length > 1) {
-      var f = lines[0].trim();
-      if (/[\u24B6-\u24FF\u2460-\u2473]/.test(f) || (/^[A-Z\s]+$/.test(f) && f.length <= 6)) { sym = f; body = lines.slice(1); }
-    }
+    var sd = splitDiary(data.diary);
     html += '<div class="section"><div class="sec-h">일지</div><div class="card">';
-    if (sym) {
-      html += '<div class="syms">';
-      sym.split(/\s+/).forEach(function (t) {
-        if (!t) return;
-        var red = /[\u24D0-\u24E9]/.test(t) || /^[A-Z]+$/.test(t);
-        html += '<span class="sym ' + (red ? 'sym-red' : 'sym-blue') + '">' + esc(t) + '</span>';
-      });
-      html += '</div>';
-    }
-    html += '<div class="diary">' + esc(body.join('\n').trim()) + '</div></div></div>';
+    if (sd.sym) html += symsHtml(sd.sym);
+    html += (sd.body ? '<div class="diary">' + esc(sd.body) + '</div>' : '') + '</div></div>';
   }
 
   // 식단
@@ -876,6 +875,7 @@ function morePhotos(btn) {
 
 /* ── 사진 뷰어 (좌우로 넘기기) ── */
 var vIdx = 0, vList = [];
+var WHY = { gone: '원드라이브의 이 자리에 사진이 없고,<br>같은 이름의 사진도 찾지 못했어요', noview: '사진은 있는데 원드라이브가 보여 주지 못해요', busy: '원드라이브가 바빠요. 잠시 뒤 다시 열어 주세요', path: '원드라이브 밖에 있는 사진이에요' };
 function openViewer(i, list) {
   vList = list || Store.photos[selDate] || []; vIdx = i; showViewer();
   var v = document.getElementById('viewer'); v.style.transition = 'none'; v.style.background = '#000';
@@ -896,7 +896,7 @@ function showViewer() {
   PH_ONEDRIVE.thumbs([p]).then(function (t) {
     if (want !== vIdx) return;
     var u = (t[p] || {}).l || (t[p] || {}).m;
-    box.innerHTML = u ? '<img src="' + esc(u) + '">' : '<div class="ph-name">사진을 찾지 못했어요<br>' + esc(fileName(p)) + '</div>';
+    box.innerHTML = u ? '<img src="' + esc(u) + '">' : '<div class="ph-name">' + (WHY[(t[p] || {}).why] || '사진을 찾지 못했어요') + '<br><br>' + esc(p.replace(/^.*OneDrive[^\\/]*[\\/]/i, '')) + '</div>';
   }).catch(function () {
     if (want === vIdx) box.innerHTML = '<div class="ph-name">사진을 불러오지 못했어요</div>';
   });
@@ -1585,7 +1585,7 @@ function openStory(Y, startIdx) {
     // 3 기호
     var srows = SYMS.filter(function (s) { return r.sym[s[0]] || r.psym[s[0]]; });
     if (srows.length) c.push('<div class="sc-kicker">COUNT</div><div class="sc-title">올해의 횟수</div><div class="sc-grid">' +
-      srows.map(function (s) { return '<div class="sc-box"><b>' + (r.sym[s[0]] || 0) + '<small style="font-size:14px">회</small></b><span>' + s[1] + ' ' + s[2] + ' ' + delta(r.sym[s[0]] || 0, r.psym[s[0]] || 0) + '</span></div>'; }).join('') + '</div>');
+      srows.map(function (s) { return '<div class="sc-box"><b>' + (r.sym[s[0]] || 0) + '<small style="font-size:14px">회</small></b><span>' + s[2] + ' ' + delta(r.sym[s[0]] || 0, r.psym[s[0]] || 0) + '</span></div>'; }).join('') + '</div>');
     // 4 사람
     if (r.people.length) {
       var h2 = '<div class="sc-kicker">PEOPLE</div><div class="sc-title">올해 가장 많이 나온 사람</div>' + lst(r.people, '일');
@@ -1758,8 +1758,24 @@ document.addEventListener('visibilitychange', function () {
 var moreTouched = false;
 var SYMS = [
   ['drink', 'ⓐ', '음주'], ['sex', 'H', '섹스'], ['movie', 'Ⓜ', '영화'], ['anime', 'Ⓐ', '애니'],
-  ['drama', 'Ⓓ', '드라마'], ['docu', 'Ⓠ', '다큐'], ['play', 'Ⓣ', '연극'], ['concert', 'Ⓒ', '콘서트'], ['exhibit', 'Ⓖ', '전시']
+  ['drama', 'Ⓓ', '드라마'], ['docu', 'Ⓠ', '다큐'], ['play', 'Ⓣ', '공연'], ['concert', 'Ⓒ', '콘서트'], ['exhibit', 'Ⓖ', '전시']
 ];
+// 기호 아이콘: [색, 그림]
+var ICO = {
+  drink:   ['#f2b84b', '<path d="M5 8h10v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M15 11h2.5a2 2 0 0 1 2 2v2.500a2 2 0 0 1-2 2H15"/><path d="M8.500 12v5M11.500 12v5"/><path d="M5 8a2.600 2.600 0 0 1 1.700-4.300A3.300 3.300 0 0 1 12.500 4 2.300 2.300 0 0 1 15 8"/>'],
+  sex:     ['#f0709a', '<path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z"/>'],
+  movie:   ['#5c9dff', '<rect x="3.500" y="10" width="17" height="10.500" rx="2"/><path d="M3.700 9.800 19.500 5.600l-.7-2.500L3 7.300z"/><path d="m7.500 6.200 2 2M12.500 4.900l2 2"/>'],
+  anime:   ['#c08bff', '<path d="m12 3.500 2.500 5.300 5.700.8-4.200 4 1 5.800-5-2.800-5 2.800 1-5.800-4.200-4 5.700-.8z"/>'],
+  drama:   ['#45c8c0', '<rect x="3" y="7.500" width="18" height="12" rx="2.500"/><path d="m8.500 3 3.500 4.500L15.500 3"/><path d="m10.500 11 4 2.500-4 2.500z"/>'],
+  docu:    ['#9fb0c4', '<rect x="3" y="7" width="12" height="10.500" rx="2.500"/><path d="m15 11 6-3v8.500l-6-3z"/>'],
+  play:    ['#ff8f5e', '<path d="M4 5c2.700 1 5.300 1 8 0v6.500a4 4 0 0 1-8 0z"/><path d="M12 9.500c2.700.8 5.300.8 8 0V16a4 4 0 0 1-7.700 1.500"/><path d="M6.500 8.800h.01M9.500 8.800h.01M6.600 12c.9.900 1.900.9 2.800 0M15 13.200h.01M17.700 13.200h.01M14.900 17c.9-.9 1.900-.9 2.800 0"/>'],
+  concert: ['#7ed36b', '<path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/>'],
+  exhibit: ['#e6c97a', '<path d="m9 6 3-3 3 3"/><rect x="3.500" y="6" width="17" height="14" rx="2"/><path d="m6.500 17 3.700-4.500 2.800 3 1.800-2 2.700 3.500"/><circle cx="15.500" cy="10" r="1.200"/>']
+};
+function icoHtml(s, n, bare) {   // s: SYMS 한 줄, n: 횟수
+  var i = ICO[s[0]];
+  return '<span class="ico' + (bare ? ' bare' : '') + '" style="--c:' + i[0] + '"' + (bare ? ' aria-hidden="true"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true">' + i[1] + '</svg>' + (bare ? '' : s[2] + (n > 1 ? '<b>X' + n + '</b>' : '')) + '</span>';
+}
 function moreMenu() {
   moreTouched = false; moreCur = 'moreMenu()';
   destroyMaps();
@@ -1785,9 +1801,29 @@ function moreMenu() {
     '<div class="menu" style="margin-top:22px"><button onclick="' + (lockOn ? 'disableLock()' : 'enableLock()') + '"><span class="mi">🔒</span><span class="mt">Face ID 잠금<br><span class="ms">' +
     (lockOn ? '켜짐 · 앱을 열 때와 1분 넘게 나갔다 올 때 잠겨요' : '꺼짐 · 누르면 켜요') + '</span></span><span class="chev">' + (lockOn ? '끄기' : '켜기') + '</span></button>' +
     '<button onclick="Store.refresh(false)"><span class="mi">🔄</span><span class="mt">새 기록 확인</span></button>' +
+    '<button onclick="navPush(); photoCheck()"><span class="mi">🖼️</span><span class="mt">사진 점검<br><span class="ms">안 나오는 사진이 몇 년도에 있는지 확인</span></span><span class="chev">›</span></button>' +
     (window.PH_ONEDRIVE && !Store.demo ? '<button onclick="if(confirm(\'로그아웃하고 아이폰에 저장된 기록을 지울까요?\')) PH_ONEDRIVE.logout()"><span class="mi">🚪</span><span class="mt">로그아웃</span></button>' : '') +
     '</div>';
   var b = document.getElementById('moreBody'); b.innerHTML = h; b.scrollTop = 0;
+}
+// 해마다 사진을 몇 장씩 골라 원드라이브에서 열리는지 확인
+async function photoCheck() {
+  moreCur = 'photoCheck()';
+  var b = sub('사진 점검'), Y = {}, my = moreCur;
+  Object.keys(Store.photos).forEach(function (dk) { var y = dk.slice(0, 4); (Y[y] = Y[y] || []).push.apply(Y[y], Store.photos[dk]); });
+  b.innerHTML = '<div class="vhint" style="padding:16px 10px">해마다 최대 12장씩 골라서 확인해요.<br><span id="pcNow">시작하는 중…</span></div><div id="pcList"></div>';
+  var ys = Object.keys(Y).sort(), bad = 0;
+  for (var i = 0; i < ys.length; i++) {
+    var all = Y[ys[i]], step = Math.max(1, all.length / 12), pick = []; for (var j = 0; j < all.length && pick.length < 12; j += step) pick.push(all[Math.floor(j)]);
+    var list = document.getElementById('pcList'), now = document.getElementById('pcNow'); if (!list || moreCur !== my) return;
+    now.textContent = ys[i] + '년 확인 중…';
+    try { var t = await PH_ONEDRIVE.thumbs(pick); } catch (e) { now.textContent = e.message === 'LOGIN_REQUIRED' ? '다시 로그인해야 해요.' : '확인하지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
+    var no = pick.filter(function (p) { return !(t[p] || {}).m; }), mv = pick.filter(function (p) { return (t[p] || {}).how === 'moved'; }); if (no.length) bad++;
+    list.insertAdjacentHTML('beforeend', '<div class="srow" style="align-items:flex-start"><span class="lbl">' + ys[i] + '년 <small style="color:#777">' + cnum(all.length) + '장</small>' +
+      (no.length ? '<br><small style="color:#999;word-break:break-all">' + (WHY[t[no[0]].why] || '').replace(/<br>/g, ' ') + '<br>' + esc(no[0].replace(/^.*OneDrive[^\\/]*[\\/]/i, '')) + '</small>' : '') + (mv.length ? '<br><small style="color:#999">' + mv.length + '장은 다른 폴더에서 찾았어요</small>' : '') +
+      '</span><span class="val" style="font-size:15px;color:' + (no.length ? 'var(--red)' : '#8fc98f') + '">' + (no.length ? pick.length + '장 중 ' + no.length + '장 안 나옴' : '정상') + '</span></div>');
+  }
+  document.getElementById('pcNow').textContent = bad ? '끝났어요. 빨간색이 안 나오는 해예요.' : '끝났어요. 모두 잘 나와요.';
 }
 // 하위 화면 열기
 function sub(title, extraHead) {
@@ -1824,7 +1860,7 @@ function symLineOf(diary) {
   var f = (diary || '').split('\n')[0].trim();
   if (!f) return '';
   if (/[\u24B6-\u24FF\u2460-\u2473]/.test(f)) return f;
-  if (/^[A-Z\s]+$/.test(f) && f.length <= 10) return f;
+  if ((/^[A-Z\s]+$/.test(f) && f.length <= 10) || /^H[Xx]\d+$/.test(f)) return f;
   return '';
 }
 function csm(line, ch) {
@@ -1862,8 +1898,7 @@ function symStats(year) {
   Object.keys(by).forEach(function (y) { if (year === 'all' || y === year) SYMS.forEach(function (s) { c[s[0]] = (c[s[0]] || 0) + (by[y][s[0]] || 0); }); });
   var h = '<div class="stitle">' + (year === 'all' ? '전체 기간' : year + '년') + ' · 눌러서 연도별 추이 보기</div>';
   SYMS.forEach(function (s) {
-    var red = /[\u24D0-\u24E9]/.test(s[1]) || /^[A-Z]+$/.test(s[1]);
-    h += '<div class="srow" onclick="navPush(); symTrend(\'' + s[0] + '\')"><span class="sym ' + (red ? 'sym-red' : 'sym-blue') + '">' + s[1] + '</span>' +
+    h += '<div class="srow" onclick="navPush(); symTrend(\'' + s[0] + '\')">' + icoHtml(s, 1, true) +
       '<span class="lbl">' + s[2] + '</span><span class="val">' + (c[s[0]] || 0) + '<small>회</small></span><span class="chev" style="color:#444">›</span></div>';
   });
   b.innerHTML = h; scrollToCurrentChip();
@@ -1871,7 +1906,7 @@ function symStats(year) {
 function symTrend(k) {
   moreCur = "symTrend('" + k + "')";
   var s = SYMS.filter(function (x) { return x[0] === k; })[0], by = symByYear();
-  var b = sub(s[1] + ' ' + s[2] + ' 추이'), rows = [], tot = 0, y0 = 2001, y1 = new Date().getFullYear();
+  var b = sub(s[2] + ' 추이'), rows = [], tot = 0, y0 = 2001, y1 = new Date().getFullYear();
   for (var y = y1; y >= y0; y--) { var n = (by[y] || {})[k] || 0; tot += n; rows.push([String(y), n]); }
   b.innerHTML = '<div class="big" style="margin-top:12px"><div><b>' + tot + '</b><span>전체</span></div><div><b>' +
     (rows.filter(function (r) { return r[1]; }).length ? (tot / rows.filter(function (r) { return r[1]; }).length).toFixed(1) : 0) +
@@ -2130,20 +2165,19 @@ function dowOf(dk) { return DOW[parse(dk).getDay()]; }
 function agoText(dk) { return yearsAgo(parse(dk)); }
 function stripTags(s) { return String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).join(', '); }
 function symsHtml(sym, small) {
-  var h = '<div class="syms' + (small ? ' sm' : '') + '">';
-  sym.split(/\s+/).forEach(function (t) {
-    if (!t) return;
-    var red = /[\u24D0-\u24E9]/.test(t) || /^[A-Z]+$/.test(t);
-    h += '<span class="sym ' + (red ? 'sym-red' : 'sym-blue') + '">' + esc(t) + '</span>';
+  var h = '', rest = sym;
+  SYMS.forEach(function (s) {
+    var n = csm(sym, s[1]); if (!n) return;
+    h += icoHtml(s, n); rest = rest.replace(new RegExp(s[1] + '(?:[Xx]\\d+)?', 'g'), '');
   });
-  return h + '</div>';
+  rest.split(/\s+/).forEach(function (t) { if (t) h += '<span class="sym">' + esc(t) + '</span>'; });   // 뜻을 모르는 기호는 적힌 그대로
+  return '<div class="syms' + (small ? ' sm' : '') + '">' + h + '</div>';
 }
 function splitDiary(diary) {
   var lines = (diary || '').split('\n'), sym = '', body = lines;
-  if (lines.length > 1) {
-    var f = lines[0].trim();
-    if (/[\u24B6-\u24FF\u2460-\u2473]/.test(f) || (/^[A-Z\s]+$/.test(f) && f.length <= 6)) { sym = f; body = lines.slice(1); }
-  }
+  var f = lines[0].trim();
+  if (lines.length > 1 ? /[\u24B6-\u24FF\u2460-\u2473]/.test(f) || (/^[A-Z\s]+$/.test(f) && f.length <= 6) || /^H[Xx]\d+$/.test(f)
+                       : /^(?:[\u24B6-\u24FF]|H|[Xx]\d+|\s)+$/.test(f)) { sym = f; body = lines.slice(1); }
   return { sym: sym, body: body.join('\n').trim() };
 }
 
@@ -2183,7 +2217,7 @@ function renderHistory() {
     var r = Store.db[dk] || {}, ps = Store.photos[dk] || [], w = Store.weather[dk];
     h += '<div class="hcard" onclick="openDay(\'' + dk + '\')">' +
       '<div class="h-top"><span class="h-year">' + dk.slice(0, 4) + '</span>' +
-      '<span class="h-ago">' + (w ? esc(w.icon) + ' ' : '') + dowOf(dk) + '요일 · ' + agoText(dk) + '</span></div>';
+      '<span class="h-ago">' + (w ? esc(w.icon) + ' ' + (tempText(w) ? tempText(w) + ' · ' : '') : '') + dowOf(dk) + '요일 · ' + agoText(dk) + '</span></div>';
     if (r.diary) {
       var d = splitDiary(r.diary);
       if (d.sym) h += symsHtml(d.sym, true);
@@ -2191,7 +2225,7 @@ function renderHistory() {
     }
     var m = r.meals || {};
     var meals = [['아침', m.breakfast], ['점심', m.lunch], ['저녁', m.dinner]].filter(function (x) { return x[1]; });
-    if (meals.length) h += '<div class="h-line">' + meals.map(function (x) { return '<b>' + x[0] + '</b>' + esc(stripTags(x[1])); }).join('<br>') + '</div>';
+    if (meals.length) h += '<div class="h-meals">' + meals.map(function (x) { return '<div class="meal"><div class="meal-lbl">' + x[0] + '</div><div class="meal-txt">' + safeHtml(x[1]) + '</div></div>'; }).join('') + '</div>';
     (r.movies || []).concat(r.ott_movies || []).forEach(function (mv) {
       h += '<div class="h-line mv"><b>🎬</b>' + esc(mv.title) + (mv.rating ? ' · ★ ' + stars(mv.rating) : '') + '</div>';
     });
@@ -2218,6 +2252,23 @@ function renderHistory() {
 var searchSort = 'desc', searchYear = 'all', searchResults = [], searchShown = 0, searchDone = false, _st;
 function searchYearPick(y) { searchYear = y; runSearch(); }
 var searchKinds = { diary: true, meals: true, movies: true };
+// 아래 「검색」 탭: 누르면 검색어와 조건을 모두 처음으로
+function tabSearch() {
+  if (curTab !== 'search') showTab('search');
+  clearTimeout(_st);
+  document.getElementById('searchInput').value = '';
+  searchYear = 'all'; searchSort = 'desc'; document.getElementById('sortBtn').textContent = '최신순';
+  searchKinds = { diary: true, meals: true, movies: true };
+  document.querySelectorAll('#searchChips .chip').forEach(function (c) { c.classList.add('on'); });
+  runSearch();
+}
+// 목록 끝에 가까워지면 다음 것을 이어 붙임
+function endless(id, more, left) {
+  var el = document.getElementById(id);
+  el.addEventListener('scroll', function () { while (left() && el.scrollHeight - el.scrollTop - el.clientHeight < 700) more(); }, { passive: true });
+}
+endless('searchBody', function () { moreSearch(); }, function () { return searchShown < searchResults.length; });
+endless('movieBody', function () { moreMovies(); }, function () { return mShown < mList.length; });
 function searchSoon() { clearTimeout(_st); _st = setTimeout(runSearch, 250); }
 function toggleSort() {
   searchSort = searchSort === 'desc' ? 'asc' : 'desc';
@@ -2307,9 +2358,7 @@ function runSearch() {
   moreSearch();
 }
 function moreSearch() {
-  var body = document.getElementById('searchBody'), old = body.querySelector('.morebtn');
-  if (old) old.remove();
-  var h = '', terms = searchResults.terms || [];
+  var body = document.getElementById('searchBody'), h = '', terms = searchResults.terms || [];
   searchResults.slice(searchShown, searchShown + 40).forEach(function (r) {
     h += '<div class="sres" onclick="openDay(\'' + r.dk + '\')"><div class="sres-top"><span class="sres-date">' +
       r.dk.replace(/-/g, '. ') + ' (' + dowOf(r.dk) + ')<span class="sres-tag">' + r.tags.join(' · ') + '</span></span>' +
@@ -2317,7 +2366,6 @@ function moreSearch() {
       '<div class="sres-snip">' + highlight(snippet(r.text, terms), terms) + '</div></div>';
   });
   searchShown += 40;
-  if (searchShown < searchResults.length) h += '<button class="morebtn" onclick="moreSearch()">더 보기 (' + (searchResults.length - searchShown) + ')</button>';
   body.insertAdjacentHTML('beforeend', h);
 }
 
@@ -2371,8 +2419,7 @@ function renderMovies() {
   moreMovies();
 }
 function moreMovies() {
-  var body = document.getElementById('movieBody'), old = body.querySelector('.morebtn');
-  if (old) old.remove();
+  var body = document.getElementById('movieBody');
   var h = '';
   mList.slice(mShown, mShown + 80).forEach(function (x) {
     var m = x.m, meta = x.k === 't' ? [m.theater, m.people].filter(Boolean).join(' · ') : (m.platform || '');
@@ -2384,7 +2431,6 @@ function moreMovies() {
       '<button class="mgo" onclick="event.stopPropagation(); openDay(\'' + x.dk + '\')">이 날 기록 보기 ›</button></div>';
   });
   mShown += 80;
-  if (mShown < mList.length) h += '<button class="morebtn" onclick="moreMovies()">더 보기 (' + (mList.length - mShown) + ')</button>';
   body.insertAdjacentHTML('beforeend', h);
 }
 var _tt;
