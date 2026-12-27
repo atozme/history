@@ -1,9 +1,9 @@
 /* =========================================================
-   원드라이브 연결 (읽기 전용)
+   원드라이브 연결
    - 마이크로소프트 로그인 (OAuth 2.0 + PKCE, 별도 서버 없음)
    - PersonalHistory/data 의 JSON 파일을 읽어서 아이폰에 저장(캐시)
    - 사진은 원드라이브가 만들어 주는 썸네일을 사용
-   권한은 Files.Read (읽기)만 요청합니다. 원드라이브의 파일을 바꾸거나 지우지 않습니다.
+   권한은 Files.ReadWrite. 이 파일은 읽기만 하고, 쓰기는 write.js가 다이어리·식단 파일에만 합니다.
    ========================================================= */
 (function () {
   var CFG = window.PH_CONFIG || {};
@@ -11,7 +11,7 @@
 
   var AUTH = 'https://login.microsoftonline.com/consumers/oauth2/v2.0/';
   var GRAPH = 'https://graph.microsoft.com/v1.0';
-  var SCOPE = 'Files.Read offline_access';
+  var SCOPE = 'Files.ReadWrite offline_access';
   var REDIRECT = location.origin + location.pathname;
   var FILES = ['database.json', 'photo_index.json', 'weather_cache.json', 'holidays.json', 'people.json', 'people_extra.json', 'movie_stats_extra.json', 'sex_stats.json', 'words.json', 'geo.json', 'theaters_geo.json'];
   var LS = 'ph_auth';
@@ -38,11 +38,12 @@
   async function tokenRequest(params) {
     params.client_id = CFG.CLIENT_ID;
     params.scope = SCOPE;
-    var r = await fetch(AUTH + 'token', {
+    var r;
+    try { r = await fetch(AUTH + 'token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(params)
-    });
+    }); } catch (e) { throw new Error('OFFLINE'); }
     var j = await r.json();
     if (!r.ok) throw new Error(j.error_description || j.error || '로그인 오류');
     var auth = { at: j.access_token, rt: j.refresh_token, exp: Date.now() + (j.expires_in - 120) * 1000 };
@@ -72,7 +73,7 @@
     if (a && a.rt) {
       if (!_refreshing) _refreshing = tokenRequest({ grant_type: 'refresh_token', refresh_token: a.rt })
         .finally(function () { _refreshing = null; });
-      try { return (await _refreshing).at; } catch (e) { localStorage.removeItem(LS); }
+      try { return (await _refreshing).at; } catch (e) { if (e.message === 'OFFLINE') throw e; localStorage.removeItem(LS); }
     }
     if (interactive) await login();
     throw new Error('LOGIN_REQUIRED');
@@ -201,7 +202,7 @@
   }
 
   window.PH_ONEDRIVE = {
-    finishLogin: finishLogin, login: login, loggedIn: loggedIn,
+    finishLogin: finishLogin, login: login, token: token, loggedIn: loggedIn,
     loadCached: loadCached, loadRemote: loadRemote, thumbs: thumbs,
     logout: function () { localStorage.removeItem(LS); indexedDB.deleteDatabase('ph'); location.reload(); }
   };

@@ -515,6 +515,8 @@ mark { background: none; color: #f0c05a; font-weight: 700; }
 <script>
 // 설정 파일은 항상 최신본을 받도록 (아이폰 캐시 무시)
 document.write('<script src="config.js?t=' + Date.now() + '"><\/script><script src="onedrive.js?t=' + Date.now() + '"><\/script>');
+// 쓰기 기능 (따로 둔 파일이라 문제가 생겨도 보기 기능에는 영향 없음)
+['jszip.min.js', 'write-xlsx.js', 'write-core.js', 'write.js'].forEach(function (f) { document.write('<script src="' + f + '"><\/script>'); });
 </script>
 <script>
 /* =========================================================
