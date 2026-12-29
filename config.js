@@ -9,5 +9,5 @@ window.PH_CONFIG = {
   DATA_PATH: 'PersonalHistory/data',
 
   // 쓰기 기능. COPY가 true면 이름 끝에 「_사본」이 붙은 파일에 저장(시험), false면 원본에 저장
-  WRITE: { COPY: true, DIARY: '다이어리/다이어리', MEAL: '다이어리/식단기록', BACKUP: '다이어리_백업' }
+  WRITE: { COPY: false, DIARY: '다이어리/다이어리', MEAL: '다이어리/식단기록', BACKUP: '다이어리_백업' }
 };

@@ -61,10 +61,11 @@
   function view(D, M, dk) { var p = ymd(dk), a = C.readDiary(D.doc, p[0], p[1], p[2]), m = C.readMeal(M.doc, p[0], p[1], p[2]); return { text: a.text, left: a.left, right: a.right, run: a.run, red: a.red, m0: m[0], m1: m[1], m2: m[2] }; }
   var FN = { text: '일기', left: '기호', right: '기호', run: '운동', red: '빨간 날', m0: '아침', m1: '점심', m2: '저녁' }, DF = ['text', 'left', 'right', 'run', 'red'], MF = ['m0', 'm1', 'm2'];
   /* 파일 하나 저장: 첫 저장이면 그날의 원본을 백업하고, 바꾼 칸만 고친 뒤, 만든 파일을 다시 읽어 확인하고 올림 */
-  async function store(o, dk, ch) {
-    var K = KIND[o.k], p = ymd(dk), arg = {}; Object.keys(ch).forEach(function (f) { arg[o.k === 'm' ? f.slice(1) : f] = ch[f]; });
-    var out = await K.write(o.buf, p[0], p[1], p[2], arg), doc = await K.open(out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength)), got = K.read(doc, p[0], p[1], p[2]);
-    if (!Object.keys(arg).every(function (f) { return same(got[f], arg[f]); })) throw new Error(K.ko + '에 넣은 내용이 다르게 나와서 저장하지 않았어요.');
+  async function store(o, dk, ch) { return storeAll(o, [[dk, ch]]); }
+  async function storeAll(o, days) {
+    var K = KIND[o.k], buf = o.buf, out, i, todo = days.map(function (d) { var a = {}; Object.keys(d[1]).forEach(function (f) { a[o.k === 'm' ? f.slice(1) : f] = d[1][f]; }); return { p: ymd(d[0]), a: a }; });
+    for (i = 0; i < todo.length; i++) { out = await K.write(buf, todo[i].p[0], todo[i].p[1], todo[i].p[2], todo[i].a); buf = out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength); }
+    var doc = await K.open(buf); if (!todo.every(function (d) { var got = K.read(doc, d.p[0], d.p[1], d.p[2]); return Object.keys(d.a).every(function (f) { return same(got[f], d.a[f]); }); })) throw new Error(K.ko + '에 넣은 내용이 다르게 나와서 저장하지 않았어요.');
     if (o.f) {
       if ((await tag(o.f)).eTag !== o.eTag) throw new Error('CHANGED');
       var bk = 'ph_w_bk_' + o.want; if (get(bk).d !== today()) { try { await up('/me/drive/root:/' + enc(W.BACKUP + '/' + today() + '_' + o.want) + ':/content', o.buf, '백업', true); } catch (e) { if (e.message !== 'EXISTS') throw e; } put(bk, { d: today() }); }
@@ -74,11 +75,13 @@
 
   /* ── 저장하자마자 하루 화면에 보이기 (NAS가 갱신하면 그쪽 것으로 바뀜) ── */
   function html(lines) { return lines.map(function (l) { return l.map(function (q) { var t = E(q[1]); return q[0] === 'place' ? '<span style="font-weight:bold">' + t + '</span>' : q[0] === 'drink' ? '<span style="background:#ff0000; padding:0 3px; border-radius:2px;color:#fff">' + t + '</span>' : t; }).join(''); }).join('<br>'); }
+  function bare(s) { return String(s || '').replace(/<[^>]*>|\s/g, ''); }
+  function day(r) { return bare(r.diary) + '|' + MEALS.map(function (k) { return bare((r.meals || {})[k]); }).join('|'); }
   function overlay(db) {
     if (!db) return db; var L = get(LO), dirty = false;
     Object.keys(L).forEach(function (dk) {
-      var x = L[dk], r = db[dk] || {}, flat = function (s) { return String(s || '').replace(/<[^>]*>|\s/g, ''); };
-      var done = !COPY && flat(r.diary) === flat(x.diary) && MEALS.every(function (k) { return flat((r.meals || {})[k]) === flat(x.meals[k]); });
+      var x = L[dk], r = db[dk] || {};
+      var done = !COPY && (day(r) === day(x) || (Array.isArray(x.was) && x.was.indexOf(day(r)) < 0));   // 같아졌거나, 저장한 뒤로 나스가 새로 읽었으면
       if (done || Date.now() - x.at > 3 * 864e5) { delete L[dk]; dirty = true; return; }
       db[dk] = Object.assign({}, r, { diary: x.diary || undefined, meals: x.meals });
     });
@@ -86,7 +89,10 @@
   }
   var lr = OD.loadRemote, lc = OD.loadCached;
   OD.loadRemote = async function (f) { var r = await lr(f); overlay(r.data.db); return r; }; OD.loadCached = async function () { var r = await lc(); if (r) overlay(r.db); return r; };
-  function show(dk, v) { var L = get(LO), s = [v.left, v.right].filter(Boolean).join(' '); L[dk] = { diary: s + (s && (v.text || COPY) ? '\n' : '') + (COPY ? '〔사본에 저장한 내용〕\n' : '') + v.text, meals: { breakfast: html(v.m0), lunch: html(v.m1), dinner: html(v.m2) }, at: Date.now() }; put(LO, L); overlay(Store.db); }
+  function show(dk, v) {
+    var L = get(LO), s = [v.left, v.right].filter(Boolean).join(' '), r = Store.db[dk] || {}, old = L[dk], x = { diary: s + (s && (v.text || COPY) ? '\n' : '') + (COPY ? '〔사본에 저장한 내용〕\n' : '') + v.text, meals: { breakfast: html(v.m0), lunch: html(v.m1), dinner: html(v.m2) }, at: Date.now() };
+    x.was = old && Array.isArray(old.was) ? old.was.concat(day(old)) : [day(r)]; L[dk] = x; put(LO, L); Store.db[dk] = Object.assign({}, r, { diary: x.diary || undefined, meals: x.meals });
+  }
 
   /* ── 식단 글칸: 글은 textarea가, 볼드와 음영은 글자마다 붙인 종류로 뒤에서 그림 ── */
   function Rich(el, lines, onchange) {
@@ -127,7 +133,7 @@
     '.wr textarea,.wr-bg{width:100%;font:16.5px/1.7 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;letter-spacing:0;padding:10px 12px;border:1px solid #2b2b2b;border-radius:12px;white-space:pre-wrap;word-break:keep-all;overflow-wrap:break-word;margin:0;display:block;resize:none;overflow:hidden}.wr textarea{background:#171717;color:#ddd;-webkit-appearance:none;appearance:none}.wr textarea:focus{outline:none;border-color:#3d6fc4}.wr textarea::placeholder{color:#555}' +
     '.wr-rich{position:relative;background:#171717;border-radius:12px}.wr-rich textarea{position:relative;background:transparent;color:transparent;caret-color:#7fb0ff;-webkit-text-fill-color:transparent}.wr-rich textarea::placeholder{-webkit-text-fill-color:#555}.wr-bg{position:absolute;inset:0;color:#ddd;border-color:transparent!important;pointer-events:none}.wr-place{color:#fff;-webkit-text-stroke:.7px #fff}.wr-drink{background:#c81e1e;color:#fff;border-radius:3px}' +
     '.wr-bt{display:flex;gap:6px}.wr-bt button{min-height:36px;padding:0 14px;border-radius:10px;background:#242424;color:#ddd;font-size:14px}.wr-bt .b{font-weight:800}.wr-bt .d{background:#7d1a1a;color:#fff}.wr-sg{display:flex;gap:6px;overflow-x:auto;margin-top:6px}.wr-sg:empty{display:none}.wr-sg button{flex-shrink:0;min-height:36px;padding:0 12px;border-radius:18px;background:#202c40;color:#cfe0ff;font-size:14px}.wr-sg button.k-drink{background:#3a1c1c;color:#ffd0cc}' +
-    '.wr-lk{font-size:13px;color:#888;min-height:36px;padding:0 4px}.wr-lk.on{color:var(--red)}.wr-ask{position:fixed;inset:0;z-index:48;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}.wr-ask>div{background:#1c1c1c;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:20px 18px calc(var(--safe-bot) + 18px);font-size:15.5px;line-height:1.6;color:#ddd}.wr-ask button{display:block;width:100%;min-height:48px;border-radius:12px;background:#2a2a2a;color:#ddd;font-size:16px;margin-top:9px}.wr-ask button.m{background:#2f6bd0;color:#fff;font-weight:700}.wr-wait{color:#777;text-align:center;padding:60px 10px;line-height:1.8}' +
+    '.wr-ask>div{max-height:88vh;max-height:88dvh;overflow-y:auto}.wr-ml{max-height:48vh;overflow-y:auto;margin:10px 0 4px;border-top:1px solid #333}.wr-md{font-size:14px;font-weight:700;color:#8fb6ff;margin:12px 0 2px}.wr-mi{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:14.5px;line-height:1.5}.wr-mi input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:#2f6bd0}.wr-mi b{color:#aaa;font-weight:600;margin-right:4px}.wr-mi small{display:block;color:#e0b060;font-size:12.5px}.wr-lk{font-size:13px;color:#888;min-height:36px;padding:0 4px}.wr-lk.on{color:var(--red)}.wr-ask{position:fixed;inset:0;z-index:48;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}.wr-ask>div{background:#1c1c1c;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:20px 18px calc(var(--safe-bot) + 18px);font-size:15.5px;line-height:1.6;color:#ddd}.wr-ask button{display:block;width:100%;min-height:48px;border-radius:12px;background:#2a2a2a;color:#ddd;font-size:16px;margin-top:9px}.wr-ask button.m{background:#2f6bd0;color:#fff;font-weight:700}.wr-wait{color:#777;text-align:center;padding:60px 10px;line-height:1.8}' +
     '@media (min-width:700px){.wr-top,.wr-body{padding-left:max(18px,calc((100vw - 760px)/2));padding-right:max(18px,calc((100vw - 760px)/2))}.wr-sy{grid-template-columns:repeat(5,1fr)}.wr textarea,.wr-bg{font-size:17.5px}.wr-ask{align-items:center}.wr-ask>div{border-radius:18px}}' +
     '@media (min-width:1000px) and (min-height:600px){.wr-top,.wr-body{padding-left:28px;padding-right:28px}.wr-two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}.wr-sy{grid-template-columns:repeat(9,1fr)}.wr-sy button{font-size:12.5px}.wr-sy .mi{width:28px}.wr-fab{right:max(24px,calc((100vw - var(--sidew) - 760px)/2))}}';
   document.head.appendChild(css);
@@ -141,10 +147,10 @@
   };
   function ask(msg, bs) { return new Promise(function (ok) { var d = document.createElement('div'); d.className = 'wr-ask'; d.innerHTML = '<div role="dialog">' + msg + bs.map(function (b, i) { return '<button data-i="' + i + '"' + (i ? '' : ' class="m"') + '>' + b + '</button>'; }).join('') + '</div>'; d.onclick = function (e) { var b = e.target.closest('button'); if (b) { d.remove(); ok(+b.dataset.i); } }; P.appendChild(d); }); }
   function keep() { var a = get(DR); if (same(cur.ed, cur.base)) delete a[cur.dk]; else a[cur.dk] = { ed: cur.ed, base: cur.base, copy: COPY }; put(DR, a); week(); var b = P.querySelector('.wr-save'); if (b) b.disabled = busy || same(cur.ed, cur.base); }
-  function draft(dk) { var x = get(DR)[dk]; return x && x.copy === COPY ? x : null; }
+  function draft(dk) { var x = get(DR)[dk]; return x && (x.copy === COPY || !COPY) ? x : null; }
   function week() {
     var w = P.querySelector('.wr-week'); if (!w) return; var m = move(cur.dk, -wd(cur.dk)), a = get(DR), h = '<button class="nv" data-w="-7" aria-label="지난주">‹</button>';
-    for (var i = 0; i < 7; i++) { var k = move(m, i), r = Store.db[k] || {}; h += '<button data-k="' + k + '" class="' + (k === cur.dk ? 'on ' : '') + (a[k] && a[k].copy === COPY ? 'dr ' : r.diary ? 'has ' : '') + (i === 6 || Store.holidays[k] ? 'sun' : i === 5 ? 'sat' : '') + '"><span>' + '월화수목금토일'.charAt(i) + '</span>' + +k.slice(8) + '<i></i></button>'; }
+    for (var i = 0; i < 7; i++) { var k = move(m, i), r = Store.db[k] || {}; h += '<button data-k="' + k + '" class="' + (k === cur.dk ? 'on ' : '') + (draft(k) ? 'dr ' : r.diary ? 'has ' : '') + (i === 6 || Store.holidays[k] ? 'sun' : i === 5 ? 'sat' : '') + '"><span>' + '월화수목금토일'.charAt(i) + '</span>' + +k.slice(8) + '<i></i></button>'; }
     w.innerHTML = h + '<button class="nv" data-w="7" aria-label="다음 주">›</button>';
   }
   function syms() {
@@ -182,12 +188,52 @@
       var y = ymd(dk)[0], a = await Promise.all([load('d', y), load('m', y)]); if (my !== seq) return; var v = view(a[0], a[1], dk);
       cur.base = d ? d.base : v; cur.ed = d ? d.ed : copy(v);
       if (d) DF.concat(MF).forEach(function (f) { if (same(d.ed[f], d.base[f])) { cur.base[f] = v[f]; cur.ed[f] = copy(v[f]); } });   // 손대지 않은 칸은 최신으로
-      cur.ready = true; draw(d ? '저장하지 않고 닫았던 내용을 다시 열었어요. <button class="wr-lk" data-x="drop" style="text-decoration:underline">버리고 새로 열기</button>' : a[0].made || a[1].made ? y + '년 파일이 아직 없어서, 저장할 때 틀로 새로 만들어요.' : '');
+      cur.ready = true; draw(d ? '저장하지 않고 닫았던 내용을 다시 열었어요. <button class="wr-lk" data-x="drop" style="text-decoration:underline">버리고 새로 열기</button>' : a[0].made || a[1].made ? y + '년 파일이 아직 없어서, 저장할 때 틀로 새로 만들어요.' : ''); look2();
     } catch (e) {
       if (my !== seq) return;
       if (e.message === 'OFFLINE') { if (d) { cur.base = d.base; cur.ed = d.ed; } cur.off = true; cur.ready = true; draw('인터넷이 없어서 이미 적힌 내용을 못 읽었어요. 여기 쓴 것은 이 기기에 보관되니, 연결되면 저장해 주세요.'); return; }
       P.querySelector('.wr-body').innerHTML = '<div class="wr-wait">' + E(say(e)) + '<br><br>' + (/LOGIN|NO_WRITE/.test(e.message) ? '<button class="login-btn" style="display:inline-block" data-x="login">다시 로그인</button>' : '<button class="morebtn" data-x="again">다시 시도</button>') + '</div>'; console.warn(e);
     }
+  }
+  /* ── 시험 때 「_사본」 파일에만 적은 내용을 골라서 원본으로 ── */
+  var MV1 = 'ph_w_moved', left0 = null;
+  function txt(f, v) { return f === 'run' || f === 'red' ? (v ? '표시' : '') : typeof v === 'string' ? v : v.map(function (l) { return l.map(function (q) { return q[1]; }).join(''); }).join(' / '); }
+  async function leftovers() {
+    var out = [], ks = ['d', 'm'];
+    for (var i = 0; i < 2; i++) {
+      var K = KIND[ks[i]], fs = (await folder(K.dir)).filter(function (f) { return /사본/.test(f.key) && f.key.slice(-K.ext.length) === K.ext && /(\d{4})년/.test(f.key); });
+      for (var j = 0; j < fs.length; j++) {
+        var y = +fs[j].key.match(/(\d{4})년/)[1]; if (K.name(y).replace(/[\s_]/g, '') + '사본' + K.ext !== fs[j].key.replace(/[\s_]/g, '')) continue; var A = await K.open((await down(fs[j])).buf), B = await load(ks[i], y);
+        for (var dk = y + '-01-01'; +dk.slice(0, 4) === y; dk = move(dk, 1)) {
+          var p = ymd(dk), a, b; try { a = K.read(A, p[0], p[1], p[2]); b = K.read(B.doc, p[0], p[1], p[2]); } catch (e) { continue; }
+          (i ? [0, 1, 2] : DF).forEach(function (f) { var t = i ? 'm' + f : f, u = txt(t, a[f]), v = txt(t, b[f]); if (!u.trim() || same(a[f], b[f])) return; out.push({ k: ks[i], y: y, dk: dk, f: t, v: a[f], was: b[f], u: u, w: v, on: !v.trim() || bare(u).indexOf(bare(v)) >= 0 }); });
+        }
+      }
+    }
+    return out.sort(function (a, b) { return a.dk < b.dk ? -1 : a.dk > b.dk ? 1 : 0; });
+  }
+  async function look2() {
+    if (COPY || get(MV1).done) return; try { if (!left0) left0 = leftovers(); var l = await left0; if (!l.length) return put(MV1, { done: 1 }); if (!P.querySelector('.wr-body') || P.querySelector('.wr-mv')) return;
+      var d = document.createElement('div'), n = {}; l.forEach(function (x) { n[x.dk] = 1; }); d.className = 'wr-note wr-mv'; d.innerHTML = '시험할 때 사본에만 적은 내용이 <b>' + Object.keys(n).length + '일</b> 있어요. <button class="wr-lk" style="text-decoration:underline">보고 옮기기</button>'; d.querySelector('button').onclick = function () { pickMove(l); }; var B = P.querySelector('.wr-body'); B.insertBefore(d, B.firstChild);
+    } catch (e) { left0 = null; console.warn(e); }
+  }
+  async function pickMove(l) {
+    if (busy) return; var cutt = function (t) { t = t.replace(/\s+/g, ' ').trim(); return t.length > 70 ? t.slice(0, 70) + '…' : t; }, last = '', h = l.map(function (x, i) { var p = ymd(x.dk), t = x.dk !== last ? '<div class="wr-md">' + p[0] + '년 ' + p[1] + '월 ' + p[2] + '일 ' + '월화수목금토일'.charAt(wd(x.dk)) + '</div>' : ''; last = x.dk; return t + '<label class="wr-mi"><input type="checkbox" data-n="' + i + '"' + (x.on ? ' checked' : '') + '><span><b>' + FN[x.f] + '</b> ' + E(cutt(x.u)) + (x.w.trim() ? '<small>지금 원본: ' + E(cutt(x.w)) + '</small>' : '') + '</span></label>'; }).join('');
+    var on = l.map(function (x) { return x.on; }), t = setTimeout(function () { P.querySelectorAll('.wr-ask [data-n]').forEach(function (c) { c.onchange = function () { on[+c.dataset.n] = c.checked; }; }); });
+    var q = await ask('<b>사본에만 있는 내용</b><br><span style="font-size:13.5px;color:#999">체크한 것만 원본에 넣어요. 원본에 이미 다른 내용이 있으면 체크를 꺼 두었어요. 체크하면 원본 내용이 사본 것으로 바뀌어요.</span><div class="wr-ml">' + h + '</div>', ['체크한 것 원본에 넣기', '나중에 하기', '안 옮기고 다시 묻지 않기']);
+    if (q === 2) { put(MV1, { done: 1 }); var g = P.querySelector('.wr-mv'); if (g) g.remove(); return; } if (q !== 0) return; var go = l.filter(function (_, i) { return on[i]; }); if (!go.length) return toast('체크한 것이 없어요');
+    busy = true; keep(); var body = P.querySelector('.wr-body'), bar = P.querySelector('.wr-mv'); body.style.pointerEvents = 'none'; if (bar) bar.textContent = '원본에 넣는 중…'; var ok = false, dn = {};
+    try {
+      var g2 = {}; go.forEach(function (x) { var k = x.k + x.y; (g2[k] = g2[k] || { k: x.k, y: x.y, d: {} }).d[x.dk] = Object.assign(g2[k].d[x.dk] || {}, (function () { var o = {}; o[x.f] = x; return o; })()); });
+      for (var k in g2) {
+        var o = await load(g2[k].k, g2[k].y), K = KIND[o.k], days = Object.keys(g2[k].d).map(function (dk) { var c = {}, p = ymd(dk), nw = K.read(o.doc, p[0], p[1], p[2]); Object.keys(g2[k].d[dk]).forEach(function (f) { var x = g2[k].d[dk][f]; if (!same(nw[o.k === 'm' ? f.slice(1) : f], x.was) && !same(nw[o.k === 'm' ? f.slice(1) : f], x.v)) throw new Error('CHANGED'); c[f] = x.v; }); return [dk, c]; });
+        await storeAll(o, days); days.forEach(function (d) { dn[d[0]] = 1; });
+      }
+      ok = true;
+    } catch (e) { console.warn(e); left0 = null; await ask('<b>옮기지 못한 것이 있어요</b><br>' + E(say(e)) + '<br>사본은 그대로 있으니 다시 하면 돼요.', ['확인']); }
+    busy = false; body.style.pointerEvents = ''; left0 = null;
+    try { for (var dk in dn) { var y = ymd(dk)[0], z = await Promise.all([load('d', y), load('m', y)]); show(dk, view(z[0], z[1], dk)); } } catch (e) { console.warn(e); }
+    if (ok) { put(MV1, { done: 1 }); toast(Object.keys(dn).length + '일을 원본에 옮겼어요'); } open(cur.dk);
   }
   function close(msg) { seq++; P.classList.remove('on'); var dk = cur.dk; if (msg) toast(msg); else if (draft(dk)) toast('저장하지 않은 내용은 보관해 뒀어요'); select(dk, true); }
   async function save() {
