@@ -98,7 +98,7 @@
     var x = this.cell(r, c); if (!x) return null;
     if (x.f !== null) return this.calc(r, c);
     if (x.t === 's') return x.v === null ? null : this.str(+x.v);
-    if (x.t === 'inlineStr') return unesc((x.extra.match(/<t\b[^>]*>([\s\S]*?)<\/t>/) || [])[1] || '');
+    if (x.t === 'inlineStr') { var ot = '', mt, rt = /<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g, src = x.extra.replace(/<rPh\b[\s\S]*?<\/rPh>/g, ''); while ((mt = rt.exec(src))) ot += mt[1] || ''; return unesc(ot); }
     if (x.t === 'str') return x.v === null ? null : unesc(x.v);
     return x.v === null ? null : Number(x.v);
   };
@@ -163,6 +163,13 @@
     }
     return x.v === null ? null : Number(x.v);
   };
+  /* 엑셀이 파일 안에 남긴 공동 편집 기록 번호를 지움. 내용은 바뀌었는데 번호가 옛것이면 엑셀과 원드라이브가 헷갈릴 수 있음.
+     고친 시각도 지금으로 맞추고, 엑셀 파일에는 원래 없는 빈 폴더 항목도 뺌 */
+  async function clean2(zip) {
+    var f = zip.file('xl/workbook.xml'), t; if (f) { t = await f.async('string'); zip.file('xl/workbook.xml', t.replace(/<(\w+:)?revisionPtr\b[^>]*?(\/>|>[\s\S]*?<\/\1revisionPtr>)/g, '')); }
+    f = zip.file('docProps/core.xml'); if (f) { t = await f.async('string'); zip.file('docProps/core.xml', t.replace(/(<dcterms:modified\b[^>]*>)[^<]*(<\/dcterms:modified>)/, '$1' + new Date().toISOString().replace(/\.\d+Z$/, 'Z') + '$2')); }
+    Object.keys(zip.files).forEach(function (k) { if (zip.files[k].dir) delete zip.files[k]; });
+  }
   Book.prototype.save = async function () {
     var self = this, maxC = 1, minC = 999, vals = [];
     this.rows.forEach(function (row) { row.cells.forEach(function (c) { if (c.f !== null) vals.push([c, self.calc(row.r, c.col)]); }); });
@@ -187,7 +194,7 @@
       this.zip.file('[Content_Types].xml', ct.replace(/<Override\b[^>]*calcChain[^>]*\/>/g, ''));
     }
     if (vals.length) this.zip.file('xl/workbook.xml', this.wb.replace(/<calcPr\b([^>]*?)\/>/, function (a, at) { return /fullCalcOnLoad/.test(at) ? a : '<calcPr' + at + ' fullCalcOnLoad="1"/>'; }));
-    return this.zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    await clean2(this.zip); return this.zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   };
   Book.prototype.header = function () { var h = {}, self = this; (this.row(1) || { cells: [] }).cells.forEach(function (c) { var v = self.get(1, c.col); if (v) h[sq(v)] = c.col; }); return h; };
   /* 최근 줄들에서 가장 많이 쓴 모양 */
